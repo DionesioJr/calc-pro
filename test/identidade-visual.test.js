@@ -57,11 +57,19 @@ describe("CALC-10: título da calculadora", () => {
     assert.doesNotMatch(TEMA_CSS, /\.calculator-title\s*\{[^}]*clip:/);
   });
 
-  test("no mobile o título fica visível sobre a linha de status, com a altura dela (não entra no fluxo dos botões)", () => {
-    assert.match(
-      TEMA_CSS,
-      /@media \(max-width: 767px\)[\s\S]*\.calculator-title\s*\{[^}]*position:\s*absolute;[^}]*height:\s*var\(--status-height\);[^}]*\}/,
-    );
+  test("o título fica dentro da linha de status, em fluxo, e nunca é posicionado de forma absoluta", () => {
+    assert.match(HTML_SOURCE, /<div class="status">\s*<h2 id="calculator-title"/);
+    assert.doesNotMatch(TEMA_CSS, /\.calculator-title\s*\{[^}]*position:\s*absolute/);
+  });
+
+  test("o título encolhe e corta com reticências em vez de sobrepor os indicadores da linha de status", () => {
+    assert.equal(propValue(".calculator-title", "flex"), "1 1 auto");
+    assert.equal(propValue(".calculator-title", "min-width"), "0");
+    assert.equal(propValue(".calculator-title", "text-overflow"), "ellipsis");
+  });
+
+  test("no mobile a linha de status reserva espaço à esquerda para o botão Histórico", () => {
+    assert.match(CSS_SOURCE, /@media \(max-width: 767px\)[\s\S]*\.status\s*\{[^}]*padding-left:\s*7rem;[^}]*\}/);
   });
 });
 

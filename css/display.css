@@ -112,6 +112,11 @@
     min-height: var(--status-height);
   }
 
+  /* Recuo à esquerda: o botão Histórico (absoluto, no canto) ocupa ~100px dessa linha; o título começa depois dele. */
+  .status {
+    padding-left: 7rem;
+  }
+
   .display {
     flex: 1 1 auto;
     min-height: 0;
