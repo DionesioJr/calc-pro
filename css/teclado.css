@@ -524,10 +524,10 @@
   color: #b35c00;
 }
 
-/* Atalhos de teclado (CALC-13): ícone ? na linha de status; a lista abre num popover ancorado a ele.
- * Position absolute: o popover não entra no fluxo, então o visor e os botões não mudam de lugar. */
+/* Atalhos de teclado (CALC-13): ícone ? no começo da linha de status. margin-right: auto empurra a sobra
+ * para a direita do ícone, então 2nd e DEG continuam encostados à direita, nas mesmas posições de antes. */
 .shortcuts-help {
-  position: relative;
+  margin-right: auto;
 }
 
 /* Ícone ?: quadrado de 1.5rem, do tamanho da linha de status, para a linha não crescer. Mesmo contorno da tecla 2nd. */
@@ -560,11 +560,12 @@
   outline-offset: 2px;
 }
 
-/* Popover: o padding de cima faz parte da caixa, então o mouse vai do ícone à lista sem sair da área do wrapper. */
+/* Popover: absolute, ancorado ao começo da linha de status (.status é relative). O padding de cima faz parte da caixa,
+ * então o mouse vai do ícone à lista sem sair da área do wrapper. */
 .shortcuts {
   position: absolute;
   top: 100%;
-  right: 0;
+  left: 0;
   z-index: 10;
   width: 16rem;
   max-width: calc(100vw - 2rem);

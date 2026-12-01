@@ -2891,7 +2891,7 @@ describe("CALC-41: estrutura e foco do botão DEG/RAD", () => {
   test("o botão DEG/RAD fica na linha de status, acima do visor (fora do teclado), como um botão nativo", () => {
     assert.match(
       HTML_SOURCE,
-      /<div class="status">[\s\S]*?<button type="button" id="angle-unit" class="angle-unit" data-action="angle-unit"[^>]*>DEG<\/button>\s*(?:<div id="shortcuts-help"[\s\S]*?<\/section>\s*<\/div>\s*)?<\/div>\s*<output id="display"/,
+      /<div class="status">[\s\S]*?<button type="button" id="angle-unit" class="angle-unit" data-action="angle-unit"[^>]*>DEG<\/button>\s*<\/div>\s*<output id="display"/,
     );
   });
 
@@ -4032,9 +4032,18 @@ describe("CALC-13: critérios de aceite da ajuda de atalhos sob demanda", () => 
     ]);
   });
 
-  test("a legenda fica fora do fluxo (position absolute) e não muda o tamanho dos botões", () => {
+  test("a legenda é um popover absolute e o ícone não empurra DEG/2nd: o ícone fica à esquerda por margin-right auto", () => {
     assert.match(CSS_BASE, /\.shortcuts\s*\{[^}]*position:\s*absolute;[^}]*\}/);
-    assert.match(CSS_BASE, /\.shortcuts-help\s*\{\s*position:\s*relative;\s*\}/);
+    assert.match(CSS_BASE, /\.status\s*\{[^}]*position:\s*relative;[^}]*\}/);
+    assert.match(CSS_BASE, /\.shortcuts-help\s*\{\s*margin-right:\s*auto;\s*\}/);
+    assert.match(CSS_BASE, /\.shortcuts\s*\{[^}]*left:\s*0;[^}]*\}/);
+  });
+
+  test("o ícone de ajuda é o primeiro item da linha de status, antes do M, do 2nd e do DEG", () => {
+    const statusAt = HTML_SOURCE.indexOf('<div class="status">');
+    assert.ok(HTML_SOURCE.indexOf('id="shortcuts-help"') > statusAt);
+    assert.ok(HTML_SOURCE.indexOf('id="shortcuts-help"') < HTML_SOURCE.indexOf('id="memory-indicator"'));
+    assert.ok(HTML_SOURCE.indexOf('id="shortcuts-help"') < HTML_SOURCE.indexOf('id="secondary-toggle"'));
   });
 
   test("o texto da legenda tem contraste de pelo menos 4,5:1 sobre o fundo do popover", () => {

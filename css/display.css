@@ -1,5 +1,7 @@
-/* Linha de status acima do visor: indicador M e unidade DEG, alinhados à direita. */
+/* Linha de status acima do visor: ícone ? à esquerda (margin-right: auto em teclado.css) e indicador M, tecla 2nd e unidade DEG alinhados à direita.
+ * position relative: é o bloco de referência do popover de atalhos, que fica alinhado ao começo da linha. */
 .status {
+  position: relative;
   display: flex;
   justify-content: flex-end;
   align-items: center;
@@ -110,6 +112,11 @@
   .status {
     flex: none;
     min-height: var(--status-height);
+  }
+
+  /* Recuo do ícone ? para não cobrir o botão Histórico, que fica absoluto no canto superior esquerdo, nesta mesma linha. */
+  .shortcuts-help {
+    margin-left: 7.5rem;
   }
 
   .display {
