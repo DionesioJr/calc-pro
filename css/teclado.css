@@ -595,6 +595,13 @@
   color: #000000;
 }
 
+/* AC (CALC-12): vermelho com texto branco, para não ser confundido com MC/MR/M+/M- (transparentes) nem com as outras teclas de função (cinza).
+   Contraste medido: branco sobre #b3261e é ~6,5:1; com :active (brightness 0.8 em fundo e texto), ~5,5:1. */
+.btn-all-clear {
+  background: #b3261e;
+  color: #ffffff;
+}
+
 .btn-operator {
   background: #ff9f0a;
   color: #000000;

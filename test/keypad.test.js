@@ -135,7 +135,16 @@ describe("CALC-59: o HTML final e o documento recebem o teclado gerado", () => {
   test("fillKeypadMarkup põe o markup nas duas colunas vazias de index.html", () => {
     const html = fillKeypadMarkup('<div class="scientific"></div>\n<div class="keypad"></div>');
     assert.ok(html.includes('<div class="scientific"><button type="button" id="memory-clear"'));
-    assert.ok(html.includes('<div class="keypad"><button type="button" class="btn btn-function" data-action="all-clear"'));
+    assert.ok(html.includes('<div class="keypad"><button type="button" class="btn btn-function btn-all-clear" data-action="all-clear"'));
+  });
+
+  test("CALC-12: só o AC leva btn-all-clear; ±, % e ⌫ continuam só com btn-function", () => {
+    const { keypad } = keypadMarkup();
+    assert.ok(keypad.includes('data-action="all-clear" aria-label="Limpar (AC)"'));
+    assert.equal((keypad.match(/btn-all-clear/g) ?? []).length, 1);
+    for (const action of ["toggle-sign", "percent", "backspace"]) {
+      assert.ok(keypad.includes(`class="btn btn-function" data-action="${action}"`), `${action} sem btn-function puro`);
+    }
   });
 
   test("renderKeypad preenche os dois contêineres do documento", () => {
