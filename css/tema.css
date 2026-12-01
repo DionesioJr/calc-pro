@@ -23,10 +23,12 @@ body {
   color: #ffffff;
 }
 
+/* Contorno e sombra sutis para separar a calculadora do fundo cinza (cores já usadas na paleta). */
 .calculator {
   width: min(360px, 100% - 2rem);
   padding: var(--pad);
   background: #000000;
+  box-shadow: 0 0 0 1px #333333, 0 8px 24px #000000;
 }
 
 /* Título mantido para leitores de tela; fora da área visível, como na referência iOS. */
@@ -40,6 +42,22 @@ body {
   clip: rect(0 0 0 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* Título "Calculadora": mesmo tamanho e peso do título "Histórico" (historico.css). Escondido no mobile, como o h1; visível no desktop (regra abaixo). */
+.calculator-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #ff9f0a;
 }
 
 /* Texto só para leitor de tela. */
@@ -79,6 +97,17 @@ body {
   .calculator {
     grid-column: 2;
     width: 360px;
+  }
+
+  /* Desktop: título visível na calculadora, com a mesma linha de base do título "Histórico". */
+  .calculator-title {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0 0 0.75rem;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
   }
 }
 
