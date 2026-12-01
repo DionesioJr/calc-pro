@@ -3982,9 +3982,14 @@ describe("CALC-13: critérios de aceite da ajuda de atalhos sob demanda", () => 
     assert.equal(calc.shortcutsShown(), true);
   });
 
-  test("aberto por hover, passar o mouse e clicar no ícone fecha a legenda (critério: novo clique fecha)", () => {
+  test("aberto por hover, o clique no ícone fixa a legenda; sair do mouse não fecha mais; o clique seguinte fecha", () => {
     const calc = createCalculator({ storage: {} });
     calc.hoverShortcuts();
+    assert.equal(calc.shortcutsShown(), true);
+    calc.tapShortcutsToggle();
+    assert.equal(calc.shortcutsShown(), true);
+    assert.equal(calc.shortcutsExpanded(), "true");
+    calc.leaveShortcuts();
     assert.equal(calc.shortcutsShown(), true);
     calc.tapShortcutsToggle();
     assert.equal(calc.shortcutsShown(), false);

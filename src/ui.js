@@ -31,7 +31,7 @@ const ANGLE_UNITS = {
 };
 // Botões de operador (destacados enquanto a operação espera o segundo número).
 let operatorButtons = [];
-// Ajuda de atalhos (CALC-13): o ícone ? abre a lista num popover. Aberto por hover, o clique só fixa; sair do ícone fecha.
+// Ajuda de atalhos (CALC-13): o ícone ? abre a lista num popover. Aberto por hover, sair do ícone fecha, a menos que um clique a tenha fixado.
 let shortcutsHelp = null;
 let shortcutsToggle = null;
 let shortcutsPopover = null;
@@ -79,7 +79,7 @@ function bindUi(doc, win) {
     historyClose.addEventListener("click", hideHistoryPanel);
   }
 
-  // Atalhos (CALC-13): o mouse que entra abre a legenda e, ao sair, fecha só se ela abriu por hover; o clique sempre alterna.
+  // Atalhos (CALC-13): o mouse que entra abre a legenda e, ao sair, fecha só se ela abriu por hover e não foi fixada por clique.
   // Usa pointerenter/pointerleave porque mouseenter também dispara no toque, e no toque o hover não deve abrir nada.
   if (shortcutsHelp) {
     shortcutsHelp.addEventListener("pointerenter", openShortcutsByHover);
@@ -246,8 +246,13 @@ function closeShortcutsIfByHover() {
   }
 }
 
-// Clique no ícone sempre alterna: com o popover aberto fecha, com ele fechado abre.
+// Clique no ícone: com o popover fechado abre; aberto, fecha. Se ele estava aberto por hover, o clique só o fixa
+// (sair do mouse não fecha mais) e o clique seguinte fecha.
 function clickShortcutsToggle() {
+  if (shortcutsOpenedByHover) {
+    shortcutsOpenedByHover = false;
+    return;
+  }
   if (isShortcutsShown()) {
     hideShortcuts(false);
   } else {
