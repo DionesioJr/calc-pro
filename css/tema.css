@@ -68,17 +68,32 @@ body {
     border-radius: 1.5rem;
   }
 
-  /* Calculadora no centro exato, na coluna do meio; o histórico ocupa a coluna da direita (regra em historico.css). */
+  /* Calculadora no centro exato, na coluna do meio; o histórico ocupa a coluna da direita (regra em historico.css).
+   * Limite de largura do conjunto: 1200px (no 1440px são 1200px, no 1920px são 62,5% da tela). */
   .layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: start;
     column-gap: 1.5rem;
+    max-width: 1200px;
   }
 
   .calculator {
     grid-column: 2;
     width: 360px;
+  }
+}
+
+/* Entre 768px e 1023px: uma coluna só, com a calculadora em cima e o histórico embaixo, ambos centralizados. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 1.5rem;
+  }
+
+  .calculator {
+    grid-column: 1;
+    justify-self: center;
   }
 }
 

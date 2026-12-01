@@ -25,6 +25,14 @@
   }
 }
 
+/* Entre 768px e 1023px o histórico fica embaixo da calculadora, na mesma coluna e centralizado. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .history {
+    grid-column: 1;
+    justify-self: center;
+  }
+}
+
 .history-header {
   display: flex;
   align-items: center;
