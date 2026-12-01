@@ -79,10 +79,11 @@ function bindUi(doc, win) {
     historyClose.addEventListener("click", hideHistoryPanel);
   }
 
-  // Atalhos (CALC-13): o hover abre e sair do ícone ou do popover fecha (só se abriu por hover); o clique alterna.
+  // Atalhos (CALC-13): o mouse que entra abre a legenda e, ao sair, fecha só se ela abriu por hover; o clique sempre alterna.
+  // Usa pointerenter/pointerleave porque mouseenter também dispara no toque, e no toque o hover não deve abrir nada.
   if (shortcutsHelp) {
-    shortcutsHelp.addEventListener("mouseenter", openShortcutsByHover);
-    shortcutsHelp.addEventListener("mouseleave", closeShortcutsIfByHover);
+    shortcutsHelp.addEventListener("pointerenter", openShortcutsByHover);
+    shortcutsHelp.addEventListener("pointerleave", closeShortcutsIfByHover);
   }
   if (shortcutsToggle) {
     shortcutsToggle.addEventListener("click", clickShortcutsToggle);
@@ -228,7 +229,11 @@ function hideShortcuts(returnFocus) {
   }
 }
 
-function openShortcutsByHover() {
+// Só o mouse abre por hover. Toque e caneta não abrem: no toque, o clique cuida disso.
+function openShortcutsByHover(event) {
+  if (event.pointerType !== "mouse") {
+    return;
+  }
   if (!isShortcutsShown()) {
     showShortcuts();
     shortcutsOpenedByHover = true;
@@ -241,13 +246,8 @@ function closeShortcutsIfByHover() {
   }
 }
 
-// Clique no ícone: se o popover abriu por hover, o clique só fixa a lista (senão o toque ou o mouse fechariam logo após abrir).
-// Com o popover aberto por clique, o clique fecha; com ele fechado, abre.
+// Clique no ícone sempre alterna: com o popover aberto fecha, com ele fechado abre.
 function clickShortcutsToggle() {
-  if (isShortcutsShown() && shortcutsOpenedByHover) {
-    shortcutsOpenedByHover = false;
-    return;
-  }
   if (isShortcutsShown()) {
     hideShortcuts(false);
   } else {

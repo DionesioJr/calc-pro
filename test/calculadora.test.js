@@ -142,8 +142,8 @@ function createElementMock(tagName) {
     addEventListener(type, listener) {
       listeners[type] = listener;
     },
-    dispatch(type) {
-      listeners[type]({});
+    dispatch(type, event = {}) {
+      listeners[type](event);
     },
   };
 }
@@ -602,12 +602,12 @@ function createCalculator({ storage = {} } = {}) {
   }
 
   // Ajuda de atalhos (CALC-13): o mouse entra e sai da área do ícone (que inclui o popover), e o ícone recebe um clique ou toque.
-  function hoverShortcuts() {
-    shortcutsHelpElement.dispatch("mouseenter");
+  function hoverShortcuts(pointerType = "mouse") {
+    shortcutsHelpElement.dispatch("pointerenter", { pointerType });
   }
 
-  function leaveShortcuts() {
-    shortcutsHelpElement.dispatch("mouseleave");
+  function leaveShortcuts(pointerType = "mouse") {
+    shortcutsHelpElement.dispatch("pointerleave", { pointerType });
   }
 
   function tapShortcutsToggle() {
@@ -3982,15 +3982,23 @@ describe("CALC-13: critérios de aceite da ajuda de atalhos sob demanda", () => 
     assert.equal(calc.shortcutsShown(), true);
   });
 
-  test("aberto por hover, clique fixa a legenda em vez de fechar (toque e mouse não fecham logo após abrir)", () => {
+  test("aberto por hover, passar o mouse e clicar no ícone fecha a legenda (critério: novo clique fecha)", () => {
     const calc = createCalculator({ storage: {} });
     calc.hoverShortcuts();
-    calc.tapShortcutsToggle();
-    assert.equal(calc.shortcutsShown(), true);
-    calc.leaveShortcuts();
     assert.equal(calc.shortcutsShown(), true);
     calc.tapShortcutsToggle();
     assert.equal(calc.shortcutsShown(), false);
+    assert.equal(calc.shortcutsExpanded(), "false");
+  });
+
+  test("hover por toque ou caneta não abre a legenda: só o clique abre", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.hoverShortcuts("touch");
+    assert.equal(calc.shortcutsShown(), false);
+    calc.hoverShortcuts("pen");
+    assert.equal(calc.shortcutsShown(), false);
+    calc.tapShortcutsToggle();
+    assert.equal(calc.shortcutsShown(), true);
   });
 
   test("Escape com o popover aberto: fecha, devolve o foco ao ícone e não limpa o visor", () => {
