@@ -2891,7 +2891,7 @@ describe("CALC-41: estrutura e foco do botão DEG/RAD", () => {
   test("o botão DEG/RAD fica na linha de status, acima do visor (fora do teclado), como um botão nativo", () => {
     assert.match(
       HTML_SOURCE,
-      /<div class="status">[\s\S]*?<button type="button" id="angle-unit" class="angle-unit" data-action="angle-unit"[^>]*>DEG<\/button>\s*<\/div>\s*<output id="display"/,
+      /<div class="status">[\s\S]*?<button type="button" id="angle-unit" class="angle-unit" data-action="angle-unit"[^>]*>DEG<\/button>\s*(?:<div id="shortcuts-help"[\s\S]*?<\/section>\s*<\/div>\s*)?<\/div>\s*<output id="display"/,
     );
   });
 
