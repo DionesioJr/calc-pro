@@ -21,6 +21,8 @@ let parenIndicator = null;
 let parenSymbols = null;
 let parenText = null;
 let angleUnitButton = null;
+// Linha de expressão acima do visor (CALC-11): texto vindo de liveExpression; fora do aria-live do visor, para não ler cada tecla.
+let liveExpressionLine = null;
 // Tecla 2nd (CALC-69) e os botões que têm função secundária: rótulo e nome acessível trocam enquanto a 2nd estiver ativa.
 let secondaryToggle = null;
 let secondaryButtons = [];
@@ -44,6 +46,7 @@ function bindUi(doc, win) {
   parenSymbols = doc.getElementById("paren-symbols");
   parenText = doc.getElementById("paren-text");
   angleUnitButton = doc.getElementById("angle-unit");
+  liveExpressionLine = doc.getElementById("live-expression");
   secondaryToggle = doc.getElementById("secondary-toggle");
 
   // Nome primário de cada botão com função secundária: o aria-label que keypad.js gerou (ou o rótulo visível, se não houver).
@@ -98,6 +101,13 @@ function render(state) {
       display.classList.remove(size.className);
     }
     display.classList.add(displaySizeClass(state.current));
+  }
+
+  // Linha de expressão (CALC-11): aparece só com conta em curso; vazia (Erro, número sozinho) some, como o indicador de memória.
+  if (liveExpressionLine) {
+    const text = liveExpression(state);
+    liveExpressionLine.textContent = text;
+    liveExpressionLine.hidden = text === "";
   }
 
   // Operador destacado (aria-pressed="true", estilizado no CSS): só enquanto o segundo número não começou.

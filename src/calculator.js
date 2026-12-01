@@ -99,6 +99,9 @@ function initialState() {
     valueIsGroup: false,
     // true enquanto uma função é aplicada a um grupo fechado: ela não grava linha própria no histórico (a conta que usa o resultado grava).
     functionOnGroup: false,
+    // true quando o número do visor é resultado de uma função unária aplicada na hora (√, x², %, sen…) e ainda não entrou em expression:
+    // a linha de expressão acima do visor não o mostra (CALC-11). Qualquer troca do número apaga a marca (setCurrent); +/- só inverte o sinal e a mantém.
+    functionResult: false,
     // Registrador da memória (M+): soma dos valores do visor. Começa em 0; AC não o apaga, só MC.
     memory: 0,
     // Último resultado calculado com sucesso (Ans), como texto do visor: vem de = e das funções unárias que deram certo.
@@ -382,12 +385,13 @@ function reset(s) {
   s.exponent = null;
 }
 
-// Troca o texto do visor e descarta o valor completo de uma constante (e), se havia um.
+// Troca o texto do visor e descarta o valor completo de uma constante (e), se havia um, e a marca de resultado de função (functionResult).
 // editable é quantos caracteres do fim do texto o ⌫ pode apagar (ver typing em initialState); 0 para qualquer valor que não é entrada.
 function setCurrent(s, text, editable = 0) {
   s.current = text;
   s.exact = null;
   s.typing = editable;
+  s.functionResult = false;
 }
 
 // Número usado nas contas: o valor completo da constante, se o visor mostra uma; senão, o número do visor.
@@ -1263,6 +1267,24 @@ function expressionText(parts) {
   return text;
 }
 
+// Linha de expressão acima do visor (CALC-11): o texto que o histórico gravaria como expressão em curso, sem o valor e sem o "=".
+// Vazia com Erro, e também quando a expressão não tem operador nem "(" aberto (um número sozinho, ou só um grupo fechado como (5)).
+// O número em edição entra no fim do texto; um resultado de função aplicada na hora (functionResult) fica de fora, como na ficha.
+function liveExpression(state) {
+  if (state.error) {
+    return "";
+  }
+  const parts = [...state.expression];
+  const hasOperator = parts.some((part) => Object.values(OPERATOR_SYMBOLS).includes(part));
+  if (!hasOperator && openDepth(state) === 0) {
+    return "";
+  }
+  if (!state.waitingForOperand && !state.valueIsGroup && !state.functionResult) {
+    parts.push(state.current);
+  }
+  return expressionText(parts);
+}
+
 // Função aplicada a um grupo fechado (ex.: (2 + 3) %): o texto do grupo sai da expressão, e o valor novo é o que entra no histórico.
 function dropGroupText(s) {
   let depth = 0;
@@ -1370,12 +1392,20 @@ function applyButton(s, dataset) {
     dropGroupText(s);
   }
   const hadError = s.error;
+  const functionResultBefore = s.functionResult;
   // Com a 2nd ativa, roda a função secundária do botão (se houver). Qualquer função unária consome a 2nd, com ou sem secundária;
   // uma binária (xʸ) só a consome quando roda a secundária (ʸ√x). Dígitos, o igual e as outras binárias não a desligam.
   const runSecondary = s.secondary && action.secondary !== undefined;
   (runSecondary ? action.secondary.apply : action.apply)(s);
   if (action.type === "unary" || runSecondary) {
     s.secondary = false;
+  }
+  // Marca de resultado de função (CALC-11): a unária que deu certo deixa o número do visor fora da linha de expressão.
+  // +/- só inverte o sinal, então a marca que havia continua valendo (setCurrent a teria apagado).
+  if (action.id === "toggle-sign") {
+    s.functionResult = functionResultBefore;
+  } else if (action.type === "unary" && !s.error) {
+    s.functionResult = true;
   }
   s.functionOnGroup = false;
   // Último resultado (Ans): o visor depois de uma conta fechada (= que gravou linha) ou de uma função unária que deu certo.

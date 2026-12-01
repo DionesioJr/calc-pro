@@ -105,6 +105,17 @@
   color: #ff9f0a;
 }
 
+/* Linha de expressão acima do visor (CALC-11): a mesma fonte e cor da linha superior dos itens do histórico (.history-expression).
+   Sem display aqui, para o atributo hidden continuar valendo. Alinhada como o visor, e fora do aria-live dele. */
+.live-expression {
+  padding: 0 0.5rem;
+  text-align: right;
+  font-size: 0.875rem;
+  color: #a5a5a5;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
 /* Mobile (até 767px): status e visor. Visor ocupa o que sobra entre a linha de status e o teclado. */
 @media (max-width: 767px) {
   .status {
