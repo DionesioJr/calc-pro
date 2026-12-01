@@ -1,6 +1,6 @@
 "use strict";
 
-// Interface: desenha o visor e os indicadores a partir do estado, e controla o painel do histórico no mobile.
+// Interface: desenha o visor e os indicadores a partir do estado, controla o painel do histórico no mobile e o popover da ajuda de atalhos (CALC-13).
 // Tamanho do display pelo número de caracteres exibidos (sinal e ponto contam).
 const DISPLAY_SIZES = [
   { maxLength: 6, className: "display-64" },
@@ -31,6 +31,11 @@ const ANGLE_UNITS = {
 };
 // Botões de operador (destacados enquanto a operação espera o segundo número).
 let operatorButtons = [];
+// Ajuda de atalhos (CALC-13): o ícone ? abre a lista num popover. Aberto por hover, o clique só fixa; sair do ícone fecha.
+let shortcutsHelp = null;
+let shortcutsToggle = null;
+let shortcutsPopover = null;
+let shortcutsOpenedByHover = false;
 
 // Liga a interface ao documento: visor, indicadores, botões de operador e o painel do histórico (abrir, fechar, desktop).
 function bindUi(doc, win) {
@@ -45,6 +50,9 @@ function bindUi(doc, win) {
   parenText = doc.getElementById("paren-text");
   angleUnitButton = doc.getElementById("angle-unit");
   secondaryToggle = doc.getElementById("secondary-toggle");
+  shortcutsHelp = doc.getElementById("shortcuts-help");
+  shortcutsToggle = doc.getElementById("shortcuts-toggle");
+  shortcutsPopover = doc.getElementById("shortcuts-popover");
 
   // Nome primário de cada botão com função secundária: o aria-label que keypad.js gerou (ou o rótulo visível, se não houver).
   secondaryButtons = ACTIONS.filter((action) => action.secondary !== undefined)
@@ -69,6 +77,15 @@ function bindUi(doc, win) {
   }
   if (historyClose) {
     historyClose.addEventListener("click", hideHistoryPanel);
+  }
+
+  // Atalhos (CALC-13): o hover abre e sair do ícone ou do popover fecha (só se abriu por hover); o clique alterna.
+  if (shortcutsHelp) {
+    shortcutsHelp.addEventListener("mouseenter", openShortcutsByHover);
+    shortcutsHelp.addEventListener("mouseleave", closeShortcutsIfByHover);
+  }
+  if (shortcutsToggle) {
+    shortcutsToggle.addEventListener("click", clickShortcutsToggle);
   }
 
   // Ao passar para o desktop, o histórico volta a ser coluna ao lado: se o painel estava aberto, fecha para
@@ -177,5 +194,63 @@ function hideHistoryPanel() {
   if (historyOpen) {
     historyOpen.setAttribute("aria-expanded", "false");
     historyOpen.focus();
+  }
+}
+
+// Ajuda de atalhos (CALC-13): popover com a lista de atalhos, aberto pelo ícone ?. Não entra no fluxo: não move os botões.
+function isShortcutsShown() {
+  return shortcutsPopover !== null && !shortcutsPopover.hidden;
+}
+
+function showShortcuts() {
+  if (!shortcutsPopover) {
+    return;
+  }
+  shortcutsPopover.hidden = false;
+  shortcutsOpenedByHover = false;
+  if (shortcutsToggle) {
+    shortcutsToggle.setAttribute("aria-expanded", "true");
+  }
+}
+
+// Fecha o popover. Devolve o foco ao ícone só se returnFocus (Escape); fechar pelo mouse não rouba o foco.
+function hideShortcuts(returnFocus) {
+  if (!shortcutsPopover || !isShortcutsShown()) {
+    return;
+  }
+  shortcutsPopover.hidden = true;
+  shortcutsOpenedByHover = false;
+  if (shortcutsToggle) {
+    shortcutsToggle.setAttribute("aria-expanded", "false");
+    if (returnFocus) {
+      shortcutsToggle.focus();
+    }
+  }
+}
+
+function openShortcutsByHover() {
+  if (!isShortcutsShown()) {
+    showShortcuts();
+    shortcutsOpenedByHover = true;
+  }
+}
+
+function closeShortcutsIfByHover() {
+  if (shortcutsOpenedByHover) {
+    hideShortcuts(false);
+  }
+}
+
+// Clique no ícone: se o popover abriu por hover, o clique só fixa a lista (senão o toque ou o mouse fechariam logo após abrir).
+// Com o popover aberto por clique, o clique fecha; com ele fechado, abre.
+function clickShortcutsToggle() {
+  if (isShortcutsShown() && shortcutsOpenedByHover) {
+    shortcutsOpenedByHover = false;
+    return;
+  }
+  if (isShortcutsShown()) {
+    hideShortcuts(false);
+  } else {
+    showShortcuts();
   }
 }

@@ -37,6 +37,12 @@ function bindKeyboard(doc, win, actions) {
       }
       return;
     }
+    // Ajuda de atalhos aberta (CALC-13): Escape fecha o popover, devolve o foco ao ícone e não limpa o visor (não é AC).
+    if (isShortcutsShown() && event.key === "Escape") {
+      event.preventDefault();
+      hideShortcuts(true);
+      return;
+    }
     // Enter com o foco num botão fora do teclado (ex.: Limpar histórico) aciona esse botão, não o igual.
     if (
       event.key === "Enter" &&

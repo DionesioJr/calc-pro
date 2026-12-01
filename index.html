@@ -19,26 +19,29 @@
           <span id="paren-indicator" class="paren-indicator" hidden><span id="paren-symbols" aria-hidden="true"></span><span id="paren-text" class="sr-only"></span></span>
           <button type="button" id="secondary-toggle" class="secondary-toggle" data-action="secondary" aria-pressed="false" aria-label="Funções secundárias (2nd)">2nd</button>
           <button type="button" id="angle-unit" class="angle-unit" data-action="angle-unit" aria-label="DEG (graus), trocar para radianos">DEG</button>
+          <div id="shortcuts-help" class="shortcuts-help">
+            <button type="button" id="shortcuts-toggle" class="shortcuts-toggle" aria-label="Atalhos de teclado" aria-controls="shortcuts-popover" aria-expanded="false">?</button>
+            <section id="shortcuts-popover" class="shortcuts" aria-labelledby="shortcuts-title" hidden>
+              <h2 id="shortcuts-title" class="shortcuts-title">Atalhos de teclado</h2>
+              <dl class="shortcuts-list">
+                <div><dt><kbd>(</kbd> <kbd>)</kbd></dt><dd>parênteses</dd></div>
+                <div><dt><kbd>^</kbd></dt><dd>potência (xʸ)</dd></div>
+                <div><dt><kbd>p</kbd></dt><dd>π</dd></div>
+                <div><dt><kbd>!</kbd></dt><dd>fatorial (x!)</dd></div>
+                <div><dt><kbd>m</kbd></dt><dd>M+</dd></div>
+                <div><dt><kbd>_</kbd></dt><dd>M−</dd></div>
+                <div><dt><kbd>r</kbd></dt><dd>MR</dd></div>
+                <div><dt><kbd>c</kbd></dt><dd>MC</dd></div>
+                <div><dt><kbd>E</kbd></dt><dd>EXP (×10ˣ)</dd></div>
+              </dl>
+            </section>
+          </div>
         </div>
         <output id="display" class="display" aria-live="polite">0</output>
         <div class="panel">
           <div class="scientific"></div>
           <div class="keypad"></div>
         </div>
-        <section class="shortcuts" aria-labelledby="shortcuts-title">
-          <h2 id="shortcuts-title" class="shortcuts-title">Atalhos de teclado</h2>
-          <dl class="shortcuts-list">
-            <div><dt><kbd>(</kbd> <kbd>)</kbd></dt><dd>parênteses</dd></div>
-            <div><dt><kbd>^</kbd></dt><dd>potência (xʸ)</dd></div>
-            <div><dt><kbd>p</kbd></dt><dd>π</dd></div>
-            <div><dt><kbd>!</kbd></dt><dd>fatorial (x!)</dd></div>
-            <div><dt><kbd>m</kbd></dt><dd>M+</dd></div>
-            <div><dt><kbd>_</kbd></dt><dd>M−</dd></div>
-            <div><dt><kbd>r</kbd></dt><dd>MR</dd></div>
-            <div><dt><kbd>c</kbd></dt><dd>MC</dd></div>
-            <div><dt><kbd>E</kbd></dt><dd>EXP (×10ˣ)</dd></div>
-          </dl>
-        </section>
       </main>
       <section class="history" id="history-panel" aria-labelledby="history-title">
         <div class="history-header">

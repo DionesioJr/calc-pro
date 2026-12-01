@@ -29,7 +29,8 @@
 // e dos atalhos de teclado das funções avançadas (CALC-42: ^ xʸ, p π, ! x!, r MR, c MC, _ M-, e a lista de atalhos na tela),
 // e do botão ⌫ e da tecla Backspace (CALC-65: apaga o último dígito; Erro, resultado e notação científica não mudam),
 // e da memória e da unidade DEG/RAD guardadas entre sessões, com armazenamento indisponível tratado sem erro (CALC-73),
-// e da cópia e colagem do visor (CALC-72: Ctrl+C copia o visor, Ctrl+V cola um número válido e ignora o resto).
+// e da cópia e colagem do visor (CALC-72: Ctrl+C copia o visor, Ctrl+V cola um número válido e ignora o resto),
+// e da ajuda de atalhos sob demanda (CALC-13: ícone ? no cabeçalho, popover por hover ou clique, Escape fecha o popover sem limpar).
 // Monta os módulos reais de src/ (start de src/main.js) sobre um DOM mínimo, e aperta
 // os botões pelo mesmo caminho de clique que o navegador usa; o teclado usa o mesmo
 // caminho de keydown.
@@ -213,6 +214,12 @@ function createCalculator({ storage = {} } = {}) {
   const secondaryToggleElement = createElementMock("button");
   secondaryToggleElement.dataset = { action: "secondary" };
   secondaryToggleElement.setAttribute("aria-pressed", "false");
+  // Ajuda de atalhos (CALC-13): o wrapper cobre o ícone ? e o popover; o popover começa escondido e o ícone com aria-expanded="false", como no HTML.
+  const shortcutsHelpElement = createElementMock("div");
+  const shortcutsToggleElement = createElementMock("button");
+  shortcutsToggleElement.setAttribute("aria-expanded", "false");
+  const shortcutsPopoverElement = createElementMock("section");
+  shortcutsPopoverElement.hidden = true;
   // x! também fica fora do teclado, na linha da memória, como em index.html.
   const factorialElement = createElementMock("button");
   factorialElement.dataset = { action: "factorial" };
@@ -313,6 +320,9 @@ function createCalculator({ storage = {} } = {}) {
     "inverse-button": inverseElement,
     "angle-unit": angleUnitElement,
     "secondary-toggle": secondaryToggleElement,
+    "shortcuts-help": shortcutsHelpElement,
+    "shortcuts-toggle": shortcutsToggleElement,
+    "shortcuts-popover": shortcutsPopoverElement,
     "factorial-button": factorialElement,
     "cos-button": cosineElement,
     "sqrt-button": squareRootElement,
@@ -591,6 +601,19 @@ function createCalculator({ storage = {} } = {}) {
     historyCloseButton.dispatch("click");
   }
 
+  // Ajuda de atalhos (CALC-13): o mouse entra e sai da área do ícone (que inclui o popover), e o ícone recebe um clique ou toque.
+  function hoverShortcuts() {
+    shortcutsHelpElement.dispatch("mouseenter");
+  }
+
+  function leaveShortcuts() {
+    shortcutsHelpElement.dispatch("mouseleave");
+  }
+
+  function tapShortcutsToggle() {
+    shortcutsToggleElement.dispatch("click");
+  }
+
   return {
     press,
     keyDown,
@@ -612,6 +635,12 @@ function createCalculator({ storage = {} } = {}) {
     clickClear,
     tapHistoryOpen,
     tapHistoryClose,
+    hoverShortcuts,
+    leaveShortcuts,
+    tapShortcutsToggle,
+    shortcutsShown: () => !shortcutsPopoverElement.hidden,
+    shortcutsExpanded: () => shortcutsToggleElement.getAttribute("aria-expanded"),
+    shortcutsToggleFocused: () => shortcutsToggleElement.focused,
     historyClear,
     panelShown: () => historyPanel.classList.contains("is-open"),
     openButtonExpanded: () => historyOpenButton.getAttribute("aria-expanded"),
@@ -3883,19 +3912,133 @@ describe("CALC-42: critérios de aceite dos atalhos das funções avançadas", (
     assert.equal(calc.buttonFor("xʸ").classList.contains("is-pressed"), false);
   });
 
-  test("lista de atalhos na tela: section com título e uma tecla (kbd) para cada atalho", () => {
-    assert.match(HTML_SOURCE, /<section class="shortcuts" aria-labelledby="shortcuts-title">/);
+  test("lista de atalhos: section com título e uma tecla (kbd) para cada atalho", () => {
+    assert.match(HTML_SOURCE, /<section id="shortcuts-popover" class="shortcuts" aria-labelledby="shortcuts-title" hidden>/);
     assert.match(HTML_SOURCE, /<h2 id="shortcuts-title" class="shortcuts-title">Atalhos de teclado<\/h2>/);
     assert.ok(HTML_SOURCE.includes("<kbd>(</kbd> <kbd>)</kbd>"));
     for (const key of ["^", "p", "!", "m", "_", "r", "c"]) {
       assert.ok(HTML_SOURCE.includes(`<kbd>${key}</kbd>`), `atalho ${key} na lista`);
     }
   });
+});
 
-  test("a lista fica dentro da calculadora, depois do teclado, e some no mobile", () => {
-    assert.match(HTML_SOURCE, /<\/div>\s*<section class="shortcuts"[\s\S]*<\/section>\s*<\/main>/);
-    assert.match(CSS_SOURCE, /\.shortcuts\s*\{[^}]*color:\s*#a5a5a5;[^}]*\}/);
-    assert.match(MOBILE_CSS, /\.shortcuts\s*\{\s*display:\s*none;\s*\}/);
+// CALC-13: a legenda sai da tela fixa e abre sob demanda, por um ícone ? (hover, clique, Tab, Enter/Espaço, Esc e aria-expanded).
+describe("CALC-13: critérios de aceite da ajuda de atalhos sob demanda", () => {
+  // Luminância relativa do WCAG para uma cor #rrggbb.
+  function luminancia(hex) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+    const linear = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  }
+
+  // Textos dos itens da lista (dt com as teclas, dd com a descrição), na ordem do HTML.
+  function itensDaLegenda() {
+    return [...HTML_SOURCE.matchAll(/<dt>([\s\S]*?)<\/dt><dd>([\s\S]*?)<\/dd>/g)].map(
+      ([, teclas, descricao]) => `${teclas.replace(/<\/?kbd>/g, "").trim()} ${descricao}`,
+    );
+  }
+
+  test("sem clique, a legenda fica escondida e o ícone ? é o único controle, com nome acessível e aria-expanded=false", () => {
+    const calc = createCalculator({ storage: {} });
+    assert.equal(calc.shortcutsShown(), false);
+    assert.equal(calc.shortcutsExpanded(), "false");
+    assert.match(HTML_SOURCE, /<button type="button" id="shortcuts-toggle" class="shortcuts-toggle" aria-label="Atalhos de teclado" aria-controls="shortcuts-popover" aria-expanded="false">\?<\/button>/);
+  });
+
+  test("o ícone fica no cabeçalho da calculadora (linha de status), e não abaixo do teclado", () => {
+    const statusAt = HTML_SOURCE.indexOf('<div class="status">');
+    const iconAt = HTML_SOURCE.indexOf('id="shortcuts-toggle"');
+    const displayAt = HTML_SOURCE.indexOf('<output id="display"');
+    const panelAt = HTML_SOURCE.indexOf('<div class="panel">');
+    assert.ok(statusAt < iconAt && iconAt < displayAt, "o ícone fica na linha de status, acima do visor");
+    assert.ok(panelAt > displayAt, "o teclado vem depois do visor, sem legenda entre eles");
+    assert.doesNotMatch(HTML_SOURCE.slice(panelAt), /shortcuts/);
+  });
+
+  test("mouse passa sobre o ícone: o popover abre; mouse sai do ícone e do popover: fecha", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.hoverShortcuts();
+    assert.equal(calc.shortcutsShown(), true);
+    assert.equal(calc.shortcutsExpanded(), "true");
+    calc.leaveShortcuts();
+    assert.equal(calc.shortcutsShown(), false);
+    assert.equal(calc.shortcutsExpanded(), "false");
+  });
+
+  test("clique com o popover fechado abre; novo clique no ícone fecha", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.tapShortcutsToggle();
+    assert.equal(calc.shortcutsShown(), true);
+    assert.equal(calc.shortcutsExpanded(), "true");
+    calc.tapShortcutsToggle();
+    assert.equal(calc.shortcutsShown(), false);
+    assert.equal(calc.shortcutsExpanded(), "false");
+  });
+
+  test("aberto por clique, sair do mouse não fecha: a legenda continua até novo clique ou Escape", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.tapShortcutsToggle();
+    calc.leaveShortcuts();
+    assert.equal(calc.shortcutsShown(), true);
+  });
+
+  test("aberto por hover, clique fixa a legenda em vez de fechar (toque e mouse não fecham logo após abrir)", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.hoverShortcuts();
+    calc.tapShortcutsToggle();
+    assert.equal(calc.shortcutsShown(), true);
+    calc.leaveShortcuts();
+    assert.equal(calc.shortcutsShown(), true);
+    calc.tapShortcutsToggle();
+    assert.equal(calc.shortcutsShown(), false);
+  });
+
+  test("Escape com o popover aberto: fecha, devolve o foco ao ícone e não limpa o visor", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.type("5");
+    calc.tapShortcutsToggle();
+    assert.equal(calc.type("Escape"), "5");
+    assert.equal(calc.shortcutsShown(), false);
+    assert.equal(calc.shortcutsExpanded(), "false");
+    assert.equal(calc.shortcutsToggleFocused(), true);
+  });
+
+  test("com o popover aberto, as outras teclas continuam funcionando: 2, +, 3, = resulta em 5", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.tapShortcutsToggle();
+    assert.equal(calc.type("2", "+", "3", "="), "5");
+    assert.equal(calc.shortcutsShown(), true);
+  });
+
+  test("a lista tem exatamente 9 itens, com os textos do critério", () => {
+    assert.deepEqual(itensDaLegenda(), [
+      "( ) parênteses",
+      "^ potência (xʸ)",
+      "p π",
+      "! fatorial (x!)",
+      "m M+",
+      "_ M−",
+      "r MR",
+      "c MC",
+      "E EXP (×10ˣ)",
+    ]);
+  });
+
+  test("a legenda fica fora do fluxo (position absolute) e não muda o tamanho dos botões", () => {
+    assert.match(CSS_BASE, /\.shortcuts\s*\{[^}]*position:\s*absolute;[^}]*\}/);
+    assert.match(CSS_BASE, /\.shortcuts-help\s*\{\s*position:\s*relative;\s*\}/);
+  });
+
+  test("o texto da legenda tem contraste de pelo menos 4,5:1 sobre o fundo do popover", () => {
+    assert.match(CSS_BASE, /\.shortcuts\s*\{[^}]*background:\s*#000000;[^}]*color:\s*#a5a5a5;[^}]*\}/);
+    const [claro, escuro] = [luminancia("#a5a5a5"), luminancia("#000000")];
+    const razao = (Math.max(claro, escuro) + 0.05) / (Math.min(claro, escuro) + 0.05);
+    assert.ok(razao >= 4.5, `contraste ${razao.toFixed(2)}:1`);
+  });
+
+  test("no mobile (até 767px) o ícone aparece: nenhuma regra esconde a ajuda de atalhos", () => {
+    assert.doesNotMatch(MOBILE_CSS, /\.shortcuts(-help|-toggle)?\s*\{[^}]*display:\s*none/);
+    assert.match(CSS_SOURCE, /\.shortcuts\[hidden\]\s*\{\s*display:\s*none;\s*\}/);
   });
 });
 

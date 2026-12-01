@@ -524,10 +524,61 @@
   color: #b35c00;
 }
 
-/* Atalhos de teclado (CALC-42): lista visível abaixo do teclado, em cinza sobre preto (contraste alto). */
-.shortcuts {
-  margin: 0.75rem 0 0;
+/* Atalhos de teclado (CALC-13): ícone ? na linha de status; a lista abre num popover ancorado a ele.
+ * Position absolute: o popover não entra no fluxo, então o visor e os botões não mudam de lugar. */
+.shortcuts-help {
+  position: relative;
+}
+
+/* Ícone ?: quadrado de 1.5rem, do tamanho da linha de status, para a linha não crescer. Mesmo contorno da tecla 2nd. */
+.shortcuts-toggle {
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 1px solid #a5a5a5;
+  border-radius: 999px;
+  background: transparent;
   color: #a5a5a5;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.shortcuts-toggle:hover {
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+.shortcuts-toggle:active {
+  filter: brightness(0.8);
+}
+
+.shortcuts-toggle:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* Popover: o padding de cima faz parte da caixa, então o mouse vai do ícone à lista sem sair da área do wrapper. */
+.shortcuts {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 10;
+  width: 16rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.5rem 0.75rem 0.75rem;
+  border: 1px solid #a5a5a5;
+  border-radius: 0.75rem;
+  background: #000000;
+  color: #a5a5a5;
+  text-align: left;
+}
+
+/* O atributo hidden tem de vencer qualquer display definido acima. */
+.shortcuts[hidden] {
+  display: none;
 }
 
 .shortcuts-title {
@@ -537,9 +588,9 @@
 }
 
 .shortcuts-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.25rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
   margin: 0;
   font-size: 0.8125rem;
 }
@@ -547,12 +598,13 @@
 .shortcuts-list > div {
   display: flex;
   align-items: center;
-  gap: 0.375rem;
+  gap: 0.5rem;
 }
 
 .shortcuts-list dt {
   display: flex;
   gap: 0.25rem;
+  min-width: 5.5rem;
 }
 
 .shortcuts-list dd {
@@ -624,8 +676,5 @@
     margin-top: 0;
   }
 
-  /* Atalhos (CALC-42) só no desktop: no mobile a calculadora ocupa a altura toda e não há espaço para a lista. */
-  .shortcuts {
-    display: none;
-  }
+  /* Atalhos (CALC-13): o ícone ? aparece também no mobile, então a lista continua acessível nessa largura. */
 }
