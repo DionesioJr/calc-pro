@@ -135,6 +135,19 @@
   cursor: pointer;
 }
 
+/* Limpar histórico tem ícone de lixeira antes do texto, na mesma linha. O ícone herda a cor do botão (currentColor). */
+.history-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.history-clear-icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+
 .history-clear:hover,
 .history-cancel:hover {
   border-color: #ffffff;

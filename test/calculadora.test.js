@@ -1770,7 +1770,31 @@ describe("CALC-19: estrutura e estilo do histórico", () => {
     assert.match(HTML_SOURCE, /class="history"/);
     assert.match(HTML_SOURCE, /id="history-list"/);
     assert.match(HTML_SOURCE, /Ainda não há cálculos\./);
-    assert.match(HTML_SOURCE, /id="history-clear"[^>]*>Limpar histórico<\/button>/);
+    assert.match(HTML_SOURCE, /id="history-clear"[^>]*>(?:<svg[\s\S]*?<\/svg>)?Limpar histórico<\/button>/);
+  });
+
+  test("o botão Limpar histórico tem ícone de lixeira à esquerda do texto, escondido do leitor de tela e do foco", () => {
+    const inner = HTML_SOURCE.match(/id="history-clear"[^>]*>([\s\S]*?)<\/button>/);
+    assert.ok(inner, "o botão history-clear precisa existir");
+    const icon = inner[1].match(/^<svg[^>]*>[\s\S]*?<\/svg>/);
+    assert.ok(icon, "o ícone precisa vir antes do texto, dentro do botão");
+    assert.match(icon[0], /aria-hidden="true"/);
+    assert.match(icon[0], /focusable="false"/);
+    assert.equal(inner[1].slice(icon[0].length), "Limpar histórico", "o texto visível continua exatamente Limpar histórico");
+  });
+
+  test("o botão Limpar histórico não ganha aria-label, então o nome acessível continua sendo o texto", () => {
+    assert.doesNotMatch(HTML_SOURCE, /id="history-clear"[^>]*aria-label=/);
+  });
+
+  test("os outros botões do histórico continuam sem ícone: Cancelar e Apagar mantêm o texto puro", () => {
+    assert.match(HTML_SOURCE, /id="history-cancel"[^>]*>Cancelar<\/button>/);
+    assert.match(HTML_SOURCE, /id="history-confirm-yes"[^>]*>Apagar<\/button>/);
+  });
+
+  test("o ícone de Limpar histórico fica na mesma linha do texto (flex com alinhamento central e espaço entre eles)", () => {
+    assert.match(CSS_SOURCE, /\.history-clear\s*\{[^}]*display:\s*inline-flex;[^}]*align-items:\s*center;[^}]*gap:/);
+    assert.match(CSS_SOURCE, /\.history-clear-icon\s*\{[^}]*flex:\s*none;[^}]*\}/);
   });
 
   test("o histórico fica escondido no mobile e aparece a partir de 768px, no mesmo corte do projeto", () => {
