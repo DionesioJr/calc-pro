@@ -53,9 +53,15 @@ describe("CALC-10: título da calculadora", () => {
     assert.equal(propValue(".calculator-title", "font-weight"), "600");
   });
 
-  test("no mobile o título da calculadora fica fora da área visível, como o h1; no desktop aparece", () => {
-    assert.match(TEMA_CSS, /\.calculator-title\s*\{[^}]*clip:\s*rect\(0 0 0 0\);[^}]*\}/);
-    assert.match(TEMA_CSS, /@media \(min-width: 768px\)[\s\S]*\.calculator-title\s*\{[^}]*clip:\s*auto;[^}]*\}/);
+  test("o título da calculadora nunca é escondido com clip, nem no mobile nem no desktop", () => {
+    assert.doesNotMatch(TEMA_CSS, /\.calculator-title\s*\{[^}]*clip:/);
+  });
+
+  test("no mobile o título fica visível sobre a linha de status, com a altura dela (não entra no fluxo dos botões)", () => {
+    assert.match(
+      TEMA_CSS,
+      /@media \(max-width: 767px\)[\s\S]*\.calculator-title\s*\{[^}]*position:\s*absolute;[^}]*height:\s*var\(--status-height\);[^}]*\}/,
+    );
   });
 });
 
