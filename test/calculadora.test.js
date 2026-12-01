@@ -1983,6 +1983,14 @@ describe("CALC-20: estilo e estrutura do histórico reformulado", () => {
   test("a regra [hidden] vence o display flex do painel de ações e da confirmação", () => {
     assert.match(CSS_SOURCE, /\.history-actions\[hidden\],\s*\.history-confirm\[hidden\]\s*\{\s*display:\s*none;\s*\}/);
   });
+
+  test("com a confirmação aberta, Limpar histórico some: .history-clear[hidden] vence o display inline-flex do próprio botão", () => {
+    // showClearConfirm (src/history.js) define historyClear.hidden = true; sem essa regra, o display inline-flex
+    // da classe sobrescreve o [hidden] nativo e o botão continua visível junto da confirmação.
+    assert.match(CSS_SOURCE, /\.history-clear\[hidden\]\s*\{\s*display:\s*none;\s*\}/);
+    // Especificidade: .history-clear[hidden] (0,2,0) vence .history-clear (0,1,0); a ordem mantém a regra depois dela.
+    assert.ok(CSS_SOURCE.indexOf(".history-clear[hidden]") > CSS_SOURCE.indexOf(".history-clear {"));
+  });
 });
 
 // Regras do mobile: o bloco @media (max-width: 767px) fica no fim de cada arquivo de css/, somados aqui.

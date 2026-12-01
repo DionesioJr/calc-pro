@@ -142,6 +142,11 @@
   gap: 0.375rem;
 }
 
+/* Confirmação aberta (hidden): o botão some. Sem esta regra, o display inline-flex acima vence o [hidden] do navegador. */
+.history-clear[hidden] {
+  display: none;
+}
+
 .history-clear-icon {
   flex: none;
   width: 1rem;
