@@ -135,6 +135,22 @@
   cursor: pointer;
 }
 
+/* Ícone de lixeira à esquerda do texto, na mesma linha. */
+.history-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* inline-flex vence o [hidden] nativo: sem esta regra o botão ficaria visível com a confirmação aberta. */
+.history-clear[hidden] {
+  display: none;
+}
+
+.history-clear-icon {
+  flex-shrink: 0;
+}
+
 .history-clear:hover,
 .history-cancel:hover {
   border-color: #ffffff;

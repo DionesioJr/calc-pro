@@ -1770,7 +1770,22 @@ describe("CALC-19: estrutura e estilo do histórico", () => {
     assert.match(HTML_SOURCE, /class="history"/);
     assert.match(HTML_SOURCE, /id="history-list"/);
     assert.match(HTML_SOURCE, /Ainda não há cálculos\./);
-    assert.match(HTML_SOURCE, /id="history-clear"[^>]*>Limpar histórico<\/button>/);
+    assert.match(HTML_SOURCE, /id="history-clear"[^>]*>(<svg[^>]*>[\s\S]*?<\/svg>)?Limpar histórico<\/button>/);
+  });
+
+  test("CALC-15: o botão Limpar histórico tem ícone de lixeira decorativo, antes do texto e sem aria-label", () => {
+    const m = HTML_SOURCE.match(/<button[^>]*id="history-clear"[^>]*>([\s\S]*?)<\/button>/);
+    assert.ok(m);
+    assert.doesNotMatch(m[0], /aria-label/);
+    assert.match(m[1], /^<svg[^>]*aria-hidden="true"[^>]*focusable="false"[^>]*>[\s\S]*<\/svg>Limpar histórico$/);
+    assert.equal(m[1].replace(/<svg[\s\S]*?<\/svg>/, ""), "Limpar histórico");
+  });
+
+  test("CALC-15: .history-clear[hidden] vem depois do inline-flex e vence o display", () => {
+    const flex = CSS_SOURCE.search(/\.history-clear\s*\{[^}]*display:\s*inline-flex/);
+    const hid = CSS_SOURCE.search(/\.history-clear\[hidden\]\s*\{[^}]*display:\s*none/);
+    assert.ok(flex >= 0);
+    assert.ok(hid > flex);
   });
 
   test("o histórico fica escondido no mobile e aparece a partir de 768px, no mesmo corte do projeto", () => {
