@@ -173,6 +173,11 @@ function createCalculator({ storage = {} } = {}) {
   const historyPanel = createElementMock("section");
   const historyOpenButton = createElementMock("button");
   const historyCloseButton = createElementMock("button");
+  // Legenda de atalhos (CALC-18): botão do título e lista, começam recolhidos (aria-expanded="false" e hidden), como em index.html.
+  const shortcutsToggleButton = createElementMock("button");
+  shortcutsToggleButton.setAttribute("aria-expanded", "false");
+  const shortcutsListElement = createElementMock("div");
+  shortcutsListElement.hidden = true;
   const calculatorMain = createElementMock("main");
   // MC fica fora do teclado, antes do MR na linha da memória, como em index.html.
   const memoryClearElement = createElementMock("button");
@@ -298,6 +303,8 @@ function createCalculator({ storage = {} } = {}) {
     "history-panel": historyPanel,
     "history-open": historyOpenButton,
     "history-close": historyCloseButton,
+    "shortcuts-toggle": shortcutsToggleButton,
+    "shortcuts-list": shortcutsListElement,
     calculator: calculatorMain,
     "memory-clear": memoryClearElement,
     "memory-recall": memoryRecallElement,
@@ -591,6 +598,11 @@ function createCalculator({ storage = {} } = {}) {
     historyCloseButton.dispatch("click");
   }
 
+  // Botão do título da legenda de atalhos, como um clique do mouse (Enter e Espaço chegam como o mesmo clique nativo).
+  function clickShortcutsToggle() {
+    shortcutsToggleButton.dispatch("click");
+  }
+
   return {
     press,
     keyDown,
@@ -612,6 +624,10 @@ function createCalculator({ storage = {} } = {}) {
     clickClear,
     tapHistoryOpen,
     tapHistoryClose,
+    clickShortcutsToggle,
+    shortcutsExpanded: () => shortcutsToggleButton.getAttribute("aria-expanded"),
+    shortcutsListHidden: () => shortcutsListElement.hidden,
+    shortcutsToggleFocused: () => shortcutsToggleButton.focused,
     historyClear,
     panelShown: () => historyPanel.classList.contains("is-open"),
     openButtonExpanded: () => historyOpenButton.getAttribute("aria-expanded"),
@@ -3885,7 +3901,10 @@ describe("CALC-42: critérios de aceite dos atalhos das funções avançadas", (
 
   test("lista de atalhos na tela: section com título e uma tecla (kbd) para cada atalho", () => {
     assert.match(HTML_SOURCE, /<section class="shortcuts" aria-labelledby="shortcuts-title">/);
-    assert.match(HTML_SOURCE, /<h2 id="shortcuts-title" class="shortcuts-title">Atalhos de teclado<\/h2>/);
+    assert.match(
+      HTML_SOURCE,
+      /<h2 id="shortcuts-title" class="shortcuts-title"><button type="button" id="shortcuts-toggle"[^>]*>Atalhos de teclado<\/button><\/h2>/,
+    );
     assert.ok(HTML_SOURCE.includes("<kbd>(</kbd> <kbd>)</kbd>"));
     for (const key of ["^", "p", "!", "m", "_", "r", "c"]) {
       assert.ok(HTML_SOURCE.includes(`<kbd>${key}</kbd>`), `atalho ${key} na lista`);
@@ -3896,6 +3915,92 @@ describe("CALC-42: critérios de aceite dos atalhos das funções avançadas", (
     assert.match(HTML_SOURCE, /<\/div>\s*<section class="shortcuts"[\s\S]*<\/section>\s*<\/main>/);
     assert.match(CSS_SOURCE, /\.shortcuts\s*\{[^}]*color:\s*#a5a5a5;[^}]*\}/);
     assert.match(MOBILE_CSS, /\.shortcuts\s*\{\s*display:\s*none;\s*\}/);
+  });
+});
+
+// CALC-18: legenda de atalhos recolhível no desktop, começa fechada, com aria-expanded e tamanho e contraste legíveis.
+describe("CALC-18: critérios de aceite da legenda de atalhos recolhível", () => {
+  test("a legenda começa recolhida: botão com aria-expanded false e lista escondida", () => {
+    const calc = createCalculator({ storage: {} });
+    assert.equal(calc.shortcutsExpanded(), "false");
+    assert.equal(calc.shortcutsListHidden(), true);
+  });
+
+  test("o HTML começa recolhido e liga o botão à lista com aria-controls, e a lista tem hidden", () => {
+    assert.match(
+      HTML_SOURCE,
+      /<button type="button" id="shortcuts-toggle" class="shortcuts-toggle" aria-expanded="false" aria-controls="shortcuts-list">Atalhos de teclado<\/button>/,
+    );
+    assert.match(HTML_SOURCE, /<div id="shortcuts-list" class="shortcuts-body" hidden>/);
+    assert.match(HTML_SOURCE, /<dl class="shortcuts-list">/);
+  });
+
+  test("clicar abre e fecha a legenda, e aria-expanded acompanha cada acionamento", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.clickShortcutsToggle();
+    assert.equal(calc.shortcutsExpanded(), "true");
+    assert.equal(calc.shortcutsListHidden(), false);
+    calc.clickShortcutsToggle();
+    assert.equal(calc.shortcutsExpanded(), "false");
+    assert.equal(calc.shortcutsListHidden(), true);
+  });
+
+  test("abrir a legenda não mexe no visor nem na memória", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("5", "M+");
+    calc.clickShortcutsToggle();
+    assert.equal(calc.display(), "0");
+    assert.equal(calc.memoryValue(), 5);
+  });
+
+  test("o botão da legenda não é removido do foco por estética: foco visível com contorno branco", () => {
+    assert.match(CSS_SOURCE, /\.shortcuts-toggle:focus-visible\s*\{\s*outline:\s*3px solid #ffffff;/);
+  });
+
+  test("a lista recolhida some de vez: a regra [hidden] vence qualquer display de bloco", () => {
+    assert.match(CSS_SOURCE, /\.shortcuts-body\[hidden\]\s*\{\s*display:\s*none;\s*\}/);
+  });
+
+  test("os nomes de atalhos e as descrições usam 13px ou mais, sem override de tamanho", () => {
+    const tamanho = CSS_SOURCE.match(/\.shortcuts-list\s*\{[^}]*font-size:\s*([\d.]+)rem;/);
+    assert.ok(tamanho, "font-size da lista");
+    assert.ok(Number(tamanho[1]) * 16 >= 13, `tamanho ${tamanho[1]}rem`);
+    assert.doesNotMatch(CSS_SOURCE, /\.shortcuts-list (dt|dd)\s*\{[^}]*font-size/);
+    assert.doesNotMatch(CSS_SOURCE, /\.shortcuts kbd\s*\{[^}]*font-size/);
+    assert.doesNotMatch(CSS_SOURCE, /(^|\s)html\s*\{[^}]*font-size/);
+  });
+
+  test("a cor do texto da legenda tem contraste de pelo menos 4,5:1 contra o preto do painel", () => {
+    const cor = CSS_SOURCE.match(/\.shortcuts\s*\{[^}]*color:\s*#([0-9a-fA-F]{6});/);
+    assert.ok(cor, "cor da legenda");
+    const luminancia = (hex) => {
+      const canais = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+      const [r, g, b] = canais.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const claro = luminancia(cor[1]);
+    const escuro = luminancia("000000");
+    const razao = (Math.max(claro, escuro) + 0.05) / (Math.min(claro, escuro) + 0.05);
+    assert.ok(razao >= 4.5, `razão ${razao.toFixed(2)}:1`);
+  });
+
+  test("cada um dos nove atalhos produz o mesmo resultado com a legenda aberta e fechada", () => {
+    const run = (open, key) => {
+      const calc = createCalculator({ storage: {} });
+      if (open) {
+        calc.clickShortcutsToggle();
+      }
+      const display = calc.type("5", key, "2", "=");
+      return { display, memory: calc.memoryValue() };
+    };
+    for (const key of ["(", "^", "p", "!", "m", "_", "r", "c", "E"]) {
+      assert.deepEqual(run(true, key), run(false, key), `atalho ${key}`);
+    }
+  });
+
+  test("Espaço não é tecla da calculadora: não é interceptado, então ativa o botão da legenda pelo navegador", () => {
+    const calc = createCalculator({ storage: {} });
+    assert.equal(calc.keyDown(" ").defaultPrevented, false);
   });
 });
 

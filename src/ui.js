@@ -1,6 +1,6 @@
 "use strict";
 
-// Interface: desenha o visor e os indicadores a partir do estado, e controla o painel do histórico no mobile.
+// Interface: desenha o visor e os indicadores a partir do estado, controla o painel do histórico no mobile e a legenda de atalhos recolhível no desktop.
 // Tamanho do display pelo número de caracteres exibidos (sinal e ponto contam).
 const DISPLAY_SIZES = [
   { maxLength: 6, className: "display-64" },
@@ -31,6 +31,10 @@ const ANGLE_UNITS = {
 };
 // Botões de operador (destacados enquanto a operação espera o segundo número).
 let operatorButtons = [];
+// Legenda de atalhos (desktop, CALC-18): o botão do título e a lista; a legenda sempre começa recolhida.
+let shortcutsToggle = null;
+let shortcutsList = null;
+let shortcutsOpen = false;
 
 // Liga a interface ao documento: visor, indicadores, botões de operador e o painel do histórico (abrir, fechar, desktop).
 function bindUi(doc, win) {
@@ -70,6 +74,14 @@ function bindUi(doc, win) {
   if (historyClose) {
     historyClose.addEventListener("click", hideHistoryPanel);
   }
+
+  // Legenda de atalhos: o botão do título abre e fecha a lista (Enter e Espaço chegam como clique nativo do botão).
+  shortcutsToggle = doc.getElementById("shortcuts-toggle");
+  shortcutsList = doc.getElementById("shortcuts-list");
+  if (shortcutsToggle) {
+    shortcutsToggle.addEventListener("click", toggleShortcuts);
+  }
+  setShortcutsOpen(false);
 
   // Ao passar para o desktop, o histórico volta a ser coluna ao lado: se o painel estava aberto, fecha para
   // não deixar a calculadora inerte.
@@ -177,5 +189,20 @@ function hideHistoryPanel() {
   if (historyOpen) {
     historyOpen.setAttribute("aria-expanded", "false");
     historyOpen.focus();
+  }
+}
+
+// Legenda de atalhos (CALC-18): aberta ou recolhida. aria-expanded diz o estado ao leitor de tela; hidden tira a lista da árvore de acessibilidade e do foco.
+function toggleShortcuts() {
+  setShortcutsOpen(!shortcutsOpen);
+}
+
+function setShortcutsOpen(open) {
+  shortcutsOpen = open;
+  if (shortcutsToggle) {
+    shortcutsToggle.setAttribute("aria-expanded", String(open));
+  }
+  if (shortcutsList) {
+    shortcutsList.hidden = !open;
   }
 }
