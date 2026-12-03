@@ -5065,3 +5065,83 @@ describe("CALC-72: casos de borda de copiar e colar o visor", () => {
     assert.equal(PREFERENCES_KEY in storage, false);
   });
 });
+
+// Posições do teclado desktop (CALC-16): cada botão lido do CSS de 768px, com o bloco, a posição no DOM (nth-child)
+// e as células [linha, coluna] que ocupa na grade de 7 colunas.
+const DESKTOP_CELLS = [
+  ...CSS_DESKTOP.matchAll(/\.(scientific|keypad) > button:nth-child\((\d+)\)\s*\{\s*grid-area:\s*([\d\s/]+);\s*\}/g),
+].map((m) => {
+  const [row, col, rowEnd, colEnd] = m[3].split("/").map((n) => Number(n.trim()));
+  const cells = [];
+  for (let r = row; r < (rowEnd ?? row + 1); r++) {
+    for (let c = col; c < (colEnd ?? col + 1); c++) cells.push([r, c]);
+  }
+  return { block: m[1], index: Number(m[2]), cells };
+});
+
+function desktopButton(block, index) {
+  return DESKTOP_CELLS.find((b) => b.block === block && b.index === index);
+}
+
+describe("CALC-16: critérios de aceite do teclado desktop", () => {
+  test("no desktop, .panel é uma grade de 7 colunas de --cell e os dois blocos não criam caixa própria", () => {
+    assert.match(CSS_DESKTOP, /\.panel\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(7,\s*var\(--cell\)\);[^}]*\}/);
+    assert.match(CSS_DESKTOP, /\.scientific,\s*\.keypad\s*\{\s*display:\s*contents;\s*\}/);
+  });
+
+  test("cada um dos 40 botões tem posição própria, dentro de 7 linhas e 7 colunas, sem célula repetida", () => {
+    assert.equal(DESKTOP_CELLS.length, 40);
+    const usadas = new Set();
+    for (const { cells } of DESKTOP_CELLS) {
+      for (const [r, c] of cells) {
+        assert.ok(r >= 1 && r <= 7 && c >= 1 && c <= 7, `célula fora da grade: ${r},${c}`);
+        assert.ok(!usadas.has(`${r},${c}`), `célula ocupada duas vezes: ${r},${c}`);
+        usadas.add(`${r},${c}`);
+      }
+    }
+  });
+
+  test("o científico fica nas colunas 1 a 3 (a memória, nas posições 1 a 4, fica na linha 1 à direita) e o numérico nas colunas 4 a 7", () => {
+    for (const b of DESKTOP_CELLS) {
+      if (b.block === "scientific" && b.index >= 5) assert.ok(b.cells.every(([, c]) => c <= 3), `científico ${b.index} fora das colunas 1 a 3`);
+      if (b.block === "keypad") assert.ok(b.cells.every(([, c]) => c >= 4), `numérico ${b.index} fora das colunas 4 a 7`);
+    }
+  });
+
+  test("a última linha do bloco científico e a do numérico são a mesma linha: mesmo topo e mesma base", () => {
+    const ultimaLinha = (block) => Math.max(...DESKTOP_CELLS.filter((b) => b.block === block).flatMap((b) => b.cells.map(([r]) => r)));
+    assert.equal(ultimaLinha("scientific"), ultimaLinha("keypad"));
+  });
+
+  test("nenhuma linha do teclado desktop tem uma tecla isolada: cada linha de 1 a 7 tem pelo menos duas células ocupadas", () => {
+    for (let r = 1; r <= 7; r++) {
+      const ocupadas = DESKTOP_CELLS.flatMap((b) => b.cells).filter(([row]) => row === r).length;
+      assert.ok(ocupadas >= 2, `linha ${r} tem ${ocupadas} célula(s)`);
+    }
+  });
+
+  test("os botões ( e ) ficam na mesma linha visual, lado a lado, nesta ordem", () => {
+    const abre = desktopButton("scientific", 18).cells[0];
+    const fecha = desktopButton("scientific", 19).cells[0];
+    assert.equal(abre[0], fecha[0]);
+    assert.equal(fecha[1], abre[1] + 1);
+  });
+
+  test("MC, MR, M+ e M- ficam numa linha só, e nenhuma tecla científica ocupa essa linha", () => {
+    const linhaMemoria = desktopButton("scientific", 1).cells[0][0];
+    for (let i = 2; i <= 4; i++) assert.equal(desktopButton("scientific", i).cells[0][0], linhaMemoria);
+    const invasoras = DESKTOP_CELLS.filter((b) => b.block === "scientific" && b.index > 4 && b.cells.some(([r]) => r === linhaMemoria));
+    assert.equal(invasoras.length, 0);
+  });
+
+  test("o 0 ocupa duas colunas (4 e 5) na linha 6, e o ponto fica logo depois dele", () => {
+    assert.deepEqual(desktopButton("keypad", 17).cells, [[6, 4], [6, 5]]);
+    assert.deepEqual(desktopButton("keypad", 18).cells, [[6, 6]]);
+  });
+
+  test("fora do desktop não há posição de grade: nada de grid-area nem de .panel em grade antes do @media (min-width: 768px)", () => {
+    assert.doesNotMatch(CSS_BASE, /grid-area/);
+    assert.doesNotMatch(CSS_BASE, /\.panel\s*\{[^}]*display:\s*grid/);
+    assert.doesNotMatch(CSS_BASE, /\.scientific,\s*\.keypad\s*\{\s*display:\s*contents/);
+  });
+});

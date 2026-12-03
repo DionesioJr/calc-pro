@@ -629,3 +629,68 @@
     display: none;
   }
 }
+
+/*
+ * Desktop (768px ou mais), CALC-16: as duas colunas viram uma grade única de 7 colunas, para alinhar os blocos e
+ * agrupar a memória numa linha. Colunas 1 a 3 = científico, 4 a 7 = numérico. Linha 1 = memória, linha 7 = última
+ * linha dos dois blocos (topo e base iguais). Só a posição visual muda: DOM, ids, data-* e ações não mudam.
+ * A ordem de tabulação continua a do DOM, então no desktop ela não acompanha o visual (ver a entrega do CALC-16).
+ */
+@media (min-width: 768px) {
+  .panel {
+    display: grid;
+    grid-template-columns: repeat(7, var(--cell));
+    grid-auto-rows: var(--cell);
+    gap: var(--gap);
+  }
+
+  /* Os dois contêineres somem como caixas: os botões viram itens da grade .panel. */
+  .scientific,
+  .keypad {
+    display: contents;
+  }
+
+  /* Científico (ordem do DOM): MC, MR, M+, M-, x², log, ln, sen, cos, tan, xʸ, π, e, EXP, 1/x, x!, √x, (, ), Ans. */
+  .scientific > button:nth-child(1)  { grid-area: 1 / 4; }
+  .scientific > button:nth-child(2)  { grid-area: 1 / 5; }
+  .scientific > button:nth-child(3)  { grid-area: 1 / 6; }
+  .scientific > button:nth-child(4)  { grid-area: 1 / 7; }
+  .scientific > button:nth-child(5)  { grid-area: 2 / 1; }
+  .scientific > button:nth-child(6)  { grid-area: 2 / 2; }
+  .scientific > button:nth-child(7)  { grid-area: 2 / 3; }
+  .scientific > button:nth-child(8)  { grid-area: 3 / 1; }
+  .scientific > button:nth-child(9)  { grid-area: 3 / 2; }
+  .scientific > button:nth-child(10) { grid-area: 3 / 3; }
+  .scientific > button:nth-child(11) { grid-area: 4 / 1; }
+  .scientific > button:nth-child(12) { grid-area: 4 / 2; }
+  .scientific > button:nth-child(13) { grid-area: 4 / 3; }
+  .scientific > button:nth-child(14) { grid-area: 5 / 1; }
+  .scientific > button:nth-child(15) { grid-area: 5 / 2; }
+  .scientific > button:nth-child(16) { grid-area: 6 / 1; }
+  .scientific > button:nth-child(17) { grid-area: 7 / 1; }
+  .scientific > button:nth-child(18) { grid-area: 6 / 2; }
+  .scientific > button:nth-child(19) { grid-area: 6 / 3; }
+  .scientific > button:nth-child(20) { grid-area: 7 / 2; }
+
+  /* Numérico (ordem do DOM): AC, +/-, %, ÷, 7, 8, 9, ×, 4, 5, 6, −, 1, 2, 3, +, 0, ., =, ⌫. O 0 ocupa colunas 4 e 5. */
+  .keypad > button:nth-child(1)  { grid-area: 2 / 4; }
+  .keypad > button:nth-child(2)  { grid-area: 2 / 5; }
+  .keypad > button:nth-child(3)  { grid-area: 2 / 6; }
+  .keypad > button:nth-child(4)  { grid-area: 2 / 7; }
+  .keypad > button:nth-child(5)  { grid-area: 3 / 4; }
+  .keypad > button:nth-child(6)  { grid-area: 3 / 5; }
+  .keypad > button:nth-child(7)  { grid-area: 3 / 6; }
+  .keypad > button:nth-child(8)  { grid-area: 3 / 7; }
+  .keypad > button:nth-child(9)  { grid-area: 4 / 4; }
+  .keypad > button:nth-child(10) { grid-area: 4 / 5; }
+  .keypad > button:nth-child(11) { grid-area: 4 / 6; }
+  .keypad > button:nth-child(12) { grid-area: 4 / 7; }
+  .keypad > button:nth-child(13) { grid-area: 5 / 4; }
+  .keypad > button:nth-child(14) { grid-area: 5 / 5; }
+  .keypad > button:nth-child(15) { grid-area: 5 / 6; }
+  .keypad > button:nth-child(16) { grid-area: 5 / 7; }
+  .keypad > button:nth-child(17) { grid-area: 6 / 4 / 7 / 6; }
+  .keypad > button:nth-child(18) { grid-area: 6 / 6; }
+  .keypad > button:nth-child(19) { grid-area: 7 / 6; }
+  .keypad > button:nth-child(20) { grid-area: 7 / 7; }
+}
