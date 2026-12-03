@@ -1965,15 +1965,16 @@ describe("CALC-20: estilo e estrutura do histórico reformulado", () => {
 const MOBILE_CSS = CSS_FILES.map((css) => (css.match(/@media \(max-width: 767px\) \{[\s\S]*$/) || [""])[0]).join("\n");
 
 // Lado do botão no mobile, como o tema.css calcula em --cell: o menor entre a largura (7 colunas, com 6 espaços)
-// e a altura (5 linhas, com o visor com pelo menos --display-min e a linha de status). Em px, com 1rem = 16px:
-// --pad 14, --gap 4, --display-min 72, --status-height 24.
+// e a altura (5 linhas, com o visor com pelo menos --display-min, a linha de status e o título). Em px, com 1rem = 16px:
+// --pad 14, --gap 4, --display-min 72, --status-height 24, --title-height 24.
 function mobileButtonSide(width, height) {
   const pad = 14;
   const gap = 4;
   const displayMin = 72;
   const statusHeight = 24;
+  const titleHeight = 24;
   const byWidth = (width - 2 * pad - 6 * gap) / 7;
-  const byHeight = (height - 2 * pad - 4 * gap - displayMin - statusHeight) / 5;
+  const byHeight = (height - 2 * pad - 4 * gap - displayMin - statusHeight - titleHeight) / 5;
   return Math.min(byWidth, byHeight);
 }
 
@@ -2004,8 +2005,8 @@ describe("CALC-21: critérios de aceite do layout mobile", () => {
       const side = mobileButtonSide(width, height);
       const keypadHeight = 5 * side + 4 * 4;
       assert.ok(side >= 44, `${width}x${height}: botão de ${side}px`);
-      // Padding 14 nos dois lados, linha de status 24, visor mínimo 72 e o teclado (5 linhas).
-      assert.ok(2 * 14 + 24 + 72 + keypadHeight <= height, `${width}x${height}: teclado não cabe na altura`);
+      // Padding 14 nos dois lados, linha de status 24, título 24, visor mínimo 72 e o teclado (5 linhas).
+      assert.ok(2 * 14 + 24 + 24 + 72 + keypadHeight <= height, `${width}x${height}: teclado não cabe na altura`);
     }
   });
 
