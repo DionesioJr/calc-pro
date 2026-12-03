@@ -1,5 +1,6 @@
 // Teclado da calculadora (CALC-59): gera a linha de funções (.scientific) e o teclado numérico (.keypad) a partir do registro ACTIONS (calculator.js).
-// Este módulo decide só a ordem na tela (que é a ordem de tabulação), a classe CSS e o aria-label de cada botão.
+// Este módulo decide só a ordem do DOM, a classe CSS e o aria-label de cada botão. No mobile, essa ordem é a da tela e a de tabulação.
+// No desktop (768px ou mais), o CSS põe cada botão na grade, e a tabulação segue o DOM (ver docs/adr/0001-ordem-de-tabulacao-no-teclado-desktop.md).
 // Tipo, rótulo, id (buttonId) e data-value/data-action vêm do registro, então o símbolo do botão não é repetido aqui.
 // Script clássico, carregado depois de calculator.js (usa ACTIONS, ACTION_BY_ID e datasetOf de lá). Sem import/export.
 

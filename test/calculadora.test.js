@@ -5144,4 +5144,12 @@ describe("CALC-16: critérios de aceite do teclado desktop", () => {
     assert.doesNotMatch(CSS_BASE, /\.panel\s*\{[^}]*display:\s*grid/);
     assert.doesNotMatch(CSS_BASE, /\.scientific,\s*\.keypad\s*\{\s*display:\s*contents/);
   });
+
+  test("a ordem de tabulação no desktop está registrada no ADR, e o comentário de src/keypad.js não afirma que a ordem na tela é a de tabulação", () => {
+    const adr = fs.readFileSync(path.join(ROOT, "docs", "adr", "0001-ordem-de-tabulacao-no-teclado-desktop.md"), "utf8");
+    assert.match(adr, /a ordem de tabulação segue a ordem do DOM/);
+    const topo = fs.readFileSync(path.join(ROOT, "src", "keypad.js"), "utf8").split("\n").slice(0, 4).join("\n");
+    assert.doesNotMatch(topo, /ordem na tela \(que é a ordem de tabulação\)/);
+    assert.match(topo, /docs\/adr\/0001-ordem-de-tabulacao-no-teclado-desktop\.md/);
+  });
 });
