@@ -32,7 +32,7 @@ const FUNCTION_ROW = [
 // Teclado numérico, linha a linha (4 colunas no CSS): 20 botões. O ⌫ fica no fim, para não deslocar os demais.
 // O aria-label contém o símbolo visível (WCAG 2.5.3): quem usa controle por voz fala o que está escrito no botão.
 const KEYPAD = [
-  { id: "all-clear", className: "btn btn-function", ariaLabel: "Limpar (AC)" },
+  { id: "all-clear", className: "btn btn-function btn-all-clear", ariaLabel: "Limpar (AC)" },
   { id: "toggle-sign", className: "btn btn-function", ariaLabel: "Inverter sinal (+/-)" },
   { id: "percent", className: "btn btn-function", ariaLabel: "Porcentagem (%)" },
   { id: "divide", className: "btn btn-operator", ariaLabel: "Dividir (÷)" },
