@@ -1937,8 +1937,9 @@ describe("CALC-20: estilo e estrutura do histórico reformulado", () => {
     assert.match(desktop, /\.layout\s*\{[^}]*align-items:\s*start;[^}]*\}/);
   });
 
-  test("a lista rola dentro do painel com altura máxima, sem empurrar o layout", () => {
-    assert.match(CSS_SOURCE, /\.history-list\s*\{[^}]*max-height:\s*26rem;[^}]*overflow-y:\s*auto;[^}]*\}/);
+  test("a lista rola dentro do painel, sem altura fixa em rem (a altura vem da calculadora: ver CALC-17)", () => {
+    assert.match(CSS_SOURCE, /\.history-list\s*\{[^}]*overflow-y:\s*auto;[^}]*\}/);
+    assert.doesNotMatch(CSS_SOURCE, /max-height:\s*26rem/);
   });
 
   test("o resultado tem mais destaque que a expressão: fonte maior e mais grossa", () => {
@@ -1958,6 +1959,30 @@ describe("CALC-20: estilo e estrutura do histórico reformulado", () => {
 
   test("a regra [hidden] vence o display flex do painel de ações e da confirmação", () => {
     assert.match(CSS_SOURCE, /\.history-actions\[hidden\],\s*\.history-confirm\[hidden\]\s*\{\s*display:\s*none;\s*\}/);
+  });
+});
+
+describe("CALC-17: critérios de aceite da barra de rolagem e da altura do histórico no desktop", () => {
+  test("a barra de rolagem da lista usa o tema escuro: polegar #333333 sobre trilho #000000", () => {
+    assert.match(CSS_DESKTOP, /\.history \.history-list\s*\{[^}]*scrollbar-color:\s*#333333 #000000;[^}]*\}/);
+  });
+
+  test("o painel do histórico ocupa a altura da linha da calculadora e não aumenta a linha com o conteúdo", () => {
+    assert.match(CSS_DESKTOP, /\.history\s*\{[^}]*align-self:\s*stretch;[^}]*contain:\s*size;[^}]*\}/);
+  });
+
+  test("só a lista rola: ela cresce e encolhe no espaço que sobra, e cabeçalho e ações não encolhem", () => {
+    assert.match(CSS_DESKTOP, /\.history \.history-list\s*\{[^}]*flex:\s*1 1 auto;[^}]*min-height:\s*0;[^}]*\}/);
+    assert.match(CSS_DESKTOP, /\.history > :not\(\.history-list\)\s*\{\s*flex:\s*none;\s*\}/);
+  });
+
+  test("a lista não tem altura fixa: com 1 cálculo ela não rola, e com 30 rola dentro do painel", () => {
+    assert.doesNotMatch(CSS_SOURCE, /max-height:\s*26rem/);
+    assert.match(CSS_SOURCE, /\.history-list\s*\{[^}]*overflow-y:\s*auto;[^}]*\}/);
+  });
+
+  test("abaixo de 768px nenhuma regra nova do CALC-17 vale: barra, contenção e altura continuam como antes", () => {
+    assert.doesNotMatch(MOBILE_CSS, /scrollbar-color|scrollbar-width|contain:\s*size|align-self:\s*stretch/);
   });
 });
 
