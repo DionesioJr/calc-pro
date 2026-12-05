@@ -75,8 +75,6 @@ function start(doc, win, storage) {
   state = { ...initialState(), ...loadPreferences(storage) };
   // Botões primeiro: o teclado e a ligação de eventos abaixo procuram os botões no documento.
   renderKeypad(doc);
-  // Desktop (768px ou mais): os botões de função entram no .keypad, na ordem visual, para o Tab seguir a tela (CALC-19).
-  bindDesktopKeypad(doc, win);
   bindHistory(doc, storage, recallFromHistory);
   bindUi(doc, win);
   bindKeyboard(doc, win, { press });
@@ -87,10 +85,6 @@ function start(doc, win, storage) {
     keypad.addEventListener("click", (event) => {
       const button = event.target.closest("button");
       if (!button || !keypad.contains(button)) {
-        return;
-      }
-      // No desktop os botões de função também estão no .keypad, mas já têm ouvinte próprio (abaixo): não pode acionar duas vezes.
-      if (FUNCTION_BUTTON_IDS.includes(button.id)) {
         return;
       }
 

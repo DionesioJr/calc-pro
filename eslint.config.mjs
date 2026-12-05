@@ -59,7 +59,6 @@ export default [
       globals: {
         ACTIONS: "readonly",
         MAX_RESULT: "readonly",
-        bindDesktopKeypad: "readonly",
         isHistoryPanelShown: "readonly",
         pasteNumber: "readonly",
         renderKeypad: "readonly",

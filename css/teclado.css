@@ -1,20 +1,32 @@
-/* Lado a lado: grade científica à esquerda e teclado básico à direita, com a mesma linha de botões. */
+/* Três blocos de teclas, empilhados nesta ordem (a mesma do DOM, que é a da tela e a de tabulação):
+   científico (4 colunas x 4 linhas, 16 teclas), memória (1 linha de 4) e numérico (4 colunas, 20 teclas, 5 linhas).
+   O espaçamento é o mesmo nos quatro contêineres: var(--gap), um valor só (tema.css). */
 .panel {
   display: flex;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
   gap: var(--gap);
   margin-top: 0.5rem;
 }
 
-/* Grade científica: 3 colunas, na ordem do DOM (MC, MR, M+, M-, x², log, sen, cos, tan, xʸ, π, e, EXP, 1/x, x!, √x). */
+/* Bloco científico: 4 colunas, na ordem do DOM (x², log, ln, sen, cos, tan, xʸ, π, e, EXP, 1/x, x!, √x, (, ), Ans). */
 .scientific {
   display: grid;
-  grid-template-columns: repeat(3, var(--cell));
+  grid-template-columns: repeat(4, var(--cell));
   grid-auto-rows: var(--cell);
   gap: var(--gap);
 }
 
-/* Teclado básico: 4 colunas. O 0 ocupa duas (ver .btn-zero). */
+/* Bloco memória/limpeza: uma linha de 4 teclas (MC, MR, M+, M-), no mesmo grid de 4 colunas. */
+.memory {
+  display: grid;
+  grid-template-columns: repeat(4, var(--cell));
+  grid-auto-rows: var(--cell);
+  gap: var(--gap);
+}
+
+/* Bloco numérico: 4 colunas. Cada tecla ocupa uma célula (o 0 também), então as 5 linhas ficam completas. */
 .keypad {
   display: grid;
   grid-template-columns: repeat(4, var(--cell));
@@ -26,6 +38,7 @@
 .scientific > button {
   width: 100%;
   height: 100%;
+  padding: 0;
   border: 0;
   border-radius: 999px;
   background: #333333;
@@ -38,6 +51,29 @@
 
 .scientific > button:active {
   filter: brightness(0.8);
+}
+
+/* Botões do bloco de memória: cada um ocupa a sua célula (sem o padding das pílulas, que ficaria maior que a célula). */
+.memory > button {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+}
+
+.memory > button:active {
+  filter: brightness(0.8);
+}
+
+/* MC: cinza escuro e redondo, como as teclas científicas, para manter o visual que ele tinha antes da separação. */
+.memory-clear {
+  border: 0;
+  border-radius: 999px;
+  background: #333333;
+  color: #ffffff;
+  font: inherit;
+  font-size: min(1.125rem, calc(var(--cell) * 0.4));
+  line-height: 1;
+  cursor: pointer;
 }
 
 .memory-clear:focus-visible {
@@ -612,12 +648,7 @@
   cursor: pointer;
 }
 
-.btn-zero {
-  grid-column: span 2;
-  padding-left: 1.5rem;
-  text-align: left;
-  border-radius: 999px;
-}
+/* O 0 (classe btn-zero, só marcação) ocupa uma coluna, como as demais teclas: 20 teclas em 4 colunas fecham 5 linhas inteiras. */
 
 .btn-digit {
   background: #333333;
@@ -658,36 +689,6 @@
   outline-offset: 2px;
 }
 
-/* Desktop (CALC-19): com o JS de keypad.js, os 40 botões ficam no .keypad (classe teclado-unico), numa grade de 7 colunas
-   (3 científicas + 4 básicas), na ordem visual. As funções que saíram de .scientific mantêm as regras visuais dela. */
-@media (min-width: 768px) {
-  .teclado-unico {
-    grid-template-columns: repeat(3, var(--cell)) repeat(4, var(--cell));
-  }
-
-  .teclado-unico > button:where(:not(.btn)) {
-    width: 100%;
-    height: 100%;
-    border: 0;
-    border-radius: 999px;
-    background: #333333;
-    color: #ffffff;
-    font: inherit;
-    font-size: min(1.125rem, calc(var(--cell) * 0.4));
-    line-height: 1;
-    cursor: pointer;
-  }
-
-  .teclado-unico > button:where(:not(.btn)):active {
-    filter: brightness(0.8);
-  }
-
-  .teclado-unico > button:where(:not(.btn)):focus-visible {
-    outline: 3px solid #ffffff;
-    outline-offset: 2px;
-  }
-}
-
 /* Mobile (até 767px): painel e atalhos. O painel não encolhe com o visor. */
 @media (max-width: 767px) {
   .panel {
@@ -701,72 +702,27 @@
   }
 }
 
-/* Desktop (768px ou mais), CALC-16: uma grade de 7 colunas com as duas colunas de teclas, para o bloco científico e o numérico
-   terminarem na mesma linha. Colunas 1 a 3 = científico; colunas 4 a 7 = numérico; linha 1 = só memória.
-   Cada tecla recebe a posição pelo seu data-action ou data-value, não pela ordem no DOM, que segue igual.
-   A ordem de tabulação continua a do DOM (aceita na ficha; correção na CALC-19). Decisão em docs/adr/0001-teclado-desktop-por-grade-css.md. */
-@media (min-width: 768px) {
+/* Celular na paisagem (até 767px de largura, mais largo que alto): a altura só dá 5 linhas, então o bloco científico e a memória
+   ficam à esquerda (5 linhas, 4 colunas) e o numérico à direita (5 linhas, 4 colunas). Os tamanhos vêm de --cell em tema.css. */
+@media (max-width: 767px) and (orientation: landscape) {
   .panel {
     display: grid;
-    grid-template-columns: repeat(7, var(--cell));
-    grid-auto-rows: var(--cell);
-    gap: var(--gap);
+    grid-template-columns: repeat(8, var(--cell));
+    grid-template-rows: repeat(5, var(--cell));
   }
 
-  /* Os dois contêineres saem da caixa: as teclas viram itens diretos da grade .panel. */
-  .scientific,
+  .scientific {
+    grid-column: 1 / span 4;
+    grid-row: 1 / span 4;
+  }
+
+  .memory {
+    grid-column: 1 / span 4;
+    grid-row: 5;
+  }
+
   .keypad {
-    display: contents;
+    grid-column: 5 / span 4;
+    grid-row: 1 / span 5;
   }
-
-  /* Teclas científicas numa célula de 44px: sem o padding lateral das pílulas do mobile, para o rótulo não passar da borda. */
-  .scientific > button {
-    padding: 0;
-  }
-
-  /* Memória: linha 1, colunas 4 a 7 (acima do numérico). */
-  [data-action="memory-clear"] { grid-area: 1 / 4; }
-  [data-action="memory-recall"] { grid-area: 1 / 5; }
-  [data-action="memory-add"] { grid-area: 1 / 6; }
-  [data-action="memory-subtract"] { grid-area: 1 / 7; }
-
-  /* Científico: colunas 1 a 3. */
-  [data-action="square"] { grid-area: 2 / 1; }
-  [data-action="log"] { grid-area: 2 / 2; }
-  [data-action="ln"] { grid-area: 2 / 3; }
-  [data-action="sine"] { grid-area: 3 / 1; }
-  [data-action="cos"] { grid-area: 3 / 2; }
-  [data-action="tan"] { grid-area: 3 / 3; }
-  [data-action="power"] { grid-area: 4 / 1; }
-  [data-action="pi"] { grid-area: 4 / 2; }
-  [data-action="euler"] { grid-area: 4 / 3; }
-  [data-action="exp"] { grid-area: 5 / 1; }
-  [data-action="inverse"] { grid-area: 5 / 2; }
-  [data-action="factorial"] { grid-area: 6 / 1; }
-  [data-action="open-paren"] { grid-area: 6 / 2; }
-  [data-action="close-paren"] { grid-area: 6 / 3; }
-  [data-action="sqrt"] { grid-area: 7 / 1; }
-  [data-action="ans"] { grid-area: 7 / 2; }
-
-  /* Numérico: colunas 4 a 7. O 0 ocupa as colunas 4 e 5 da linha 6 (sobrescreve o span 2 de .btn-zero). */
-  [data-action="all-clear"] { grid-area: 2 / 4; }
-  [data-action="toggle-sign"] { grid-area: 2 / 5; }
-  [data-action="percent"] { grid-area: 2 / 6; }
-  [data-action="divide"] { grid-area: 2 / 7; }
-  [data-value="7"] { grid-area: 3 / 4; }
-  [data-value="8"] { grid-area: 3 / 5; }
-  [data-value="9"] { grid-area: 3 / 6; }
-  [data-action="multiply"] { grid-area: 3 / 7; }
-  [data-value="4"] { grid-area: 4 / 4; }
-  [data-value="5"] { grid-area: 4 / 5; }
-  [data-value="6"] { grid-area: 4 / 6; }
-  [data-action="subtract"] { grid-area: 4 / 7; }
-  [data-value="1"] { grid-area: 5 / 4; }
-  [data-value="2"] { grid-area: 5 / 5; }
-  [data-value="3"] { grid-area: 5 / 6; }
-  [data-action="add"] { grid-area: 5 / 7; }
-  [data-value="0"] { grid-area: 6 / 4 / 7 / 6; }
-  [data-value="."] { grid-area: 6 / 6; }
-  [data-action="equals"] { grid-area: 7 / 6; }
-  [data-action="backspace"] { grid-area: 7 / 7; }
 }

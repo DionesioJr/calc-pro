@@ -1,11 +1,11 @@
 # ADR 0001: ordem de tabulação do teclado no desktop (CALC-19)
 
-- **Status:** aceita
+- **Status:** substituída pela ADR `docs/adr/0001-teclado-desktop-por-grade-css.md` (CALC-21). Os blocos ficam empilhados na ordem do DOM, e a reorganização por JavaScript descrita abaixo saiu do código.
 - **Tarefa:** CALC-19 (follow-up da CALC-16)
 
 ## Contexto
 
-No desktop (768px ou mais) o Tab segue a ordem do DOM. Na marcação de `index.html`, a grade científica (`.scientific`, 3 colunas) vem inteira antes do teclado numérico (`.keypad`, 4 colunas). Por isso o foco percorre toda a coluna esquerda antes de chegar ao AC, no canto superior direito, e não segue a disposição visual da tela.
+No desktop (768px ou mais) o Tab segue a ordem do DOM. Na marcação de `index.html`, a grade científica (`.scientific`) vem inteira antes do teclado numérico (`.keypad`, 4 colunas). Por isso o foco percorre toda a coluna esquerda antes de chegar ao AC, no canto superior direito, e não segue a disposição visual da tela.
 
 As duas grades são contêineres separados. Com a marcação estática, um botão do teclado não consegue ficar entre dois botões científicos, então nenhuma ordem de DOM alcança a ordem visual.
 
