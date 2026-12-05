@@ -12,6 +12,8 @@ const DISPLAY_SIZES = [
 const BINARY_ACTION_IDS = new Set(ACTIONS.filter((action) => action.type === "binary").map((action) => action.id));
 
 let display = null;
+// Linha de expressão acima do visor (CALC-11): fica fora da região aria-live do visor, para não ser anunciada a cada tecla.
+let expressionLine = null;
 let calculatorElement = null;
 let historyOpen = null;
 let historyPanel = null;
@@ -39,6 +41,7 @@ let operatorButtons = [];
 // Liga a interface ao documento: visor, indicadores, botões de operador e o painel do histórico (abrir, fechar, desktop).
 function bindUi(doc, win) {
   display = doc.getElementById("display");
+  expressionLine = doc.getElementById("live-expression");
   calculatorElement = doc.getElementById("calculator");
   historyOpen = doc.getElementById("history-open");
   historyPanel = doc.getElementById("history-panel");
@@ -110,6 +113,13 @@ function render(state) {
       display.classList.remove(size.className);
     }
     display.classList.add(displaySizeClass(state.current));
+  }
+
+  // Linha de expressão (CALC-11): o texto vem do motor (liveExpression); aqui só se desenha. Escondida quando vazia.
+  if (expressionLine) {
+    const text = liveExpression(state);
+    expressionLine.textContent = text;
+    expressionLine.hidden = text === "";
   }
 
   // Operador destacado (aria-pressed="true", estilizado no CSS): só enquanto o segundo número não começou.

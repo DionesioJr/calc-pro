@@ -3,7 +3,7 @@
 // Testes da entrada de dígitos e ponto decimal (CALC-4), da lógica de operações (CALC-5),
 // de AC/+/-/% (CALC-6), do teclado físico (CALC-8), de erro, limite de dígitos,
 // arredondamento e tamanho da fonte (CALC-7), do feedback visual dos botões (CALC-9),
-// do limite de 2^53 para resultados (CALC-16), do histórico de cálculos no localStorage (CALC-19),
+// do limite de 2^53 para resultados e do layout desktop do teclado em grade de 7 colunas (CALC-16), do histórico de cálculos no localStorage (CALC-19),
 // do painel de histórico reformulado (CALC-20: itens tocáveis, confirmação ao limpar),
 // e do layout mobile com o painel do histórico em tela cheia (CALC-21),
 // e do botão M+ com o indicador de memória (CALC-22),
@@ -29,7 +29,8 @@
 // e dos atalhos de teclado das funções avançadas (CALC-42: ^ xʸ, p π, ! x!, r MR, c MC, _ M-, e a lista de atalhos na tela),
 // e do botão ⌫ e da tecla Backspace (CALC-65: apaga o último dígito; Erro, resultado e notação científica não mudam),
 // e da memória e da unidade DEG/RAD guardadas entre sessões, com armazenamento indisponível tratado sem erro (CALC-73),
-// e da cópia e colagem do visor (CALC-72: Ctrl+C copia o visor, Ctrl+V cola um número válido e ignora o resto).
+// e da cópia e colagem do visor (CALC-72: Ctrl+C copia o visor, Ctrl+V cola um número válido e ignora o resto),
+// e da linha de expressão acima do visor (CALC-11: a conta em curso, com o mesmo texto do histórico, escondida sem operador).
 // Monta os módulos reais de src/ (start de src/main.js) sobre um DOM mínimo, e aperta
 // os botões pelo mesmo caminho de clique que o navegador usa; o teclado usa o mesmo
 // caminho de keydown.
@@ -193,6 +194,9 @@ function createCalculator({ storage = {} } = {}) {
   memorySubtractElement.dataset = { action: "memory-subtract" };
   const memoryIndicatorElement = createElementMock("span");
   memoryIndicatorElement.hidden = true;
+  // Linha de expressão acima do visor (CALC-11) começa escondida, como no HTML.
+  const expressionLineElement = createElementMock("div");
+  expressionLineElement.hidden = true;
   // x² também fica fora do teclado, na linha da memória, como em index.html.
   const squareElement = createElementMock("button");
   squareElement.dataset = { action: "square" };
@@ -311,6 +315,7 @@ function createCalculator({ storage = {} } = {}) {
     "memory-add": memoryAddElement,
     "memory-subtract": memorySubtractElement,
     "memory-indicator": memoryIndicatorElement,
+    "live-expression": expressionLineElement,
     "square-button": squareElement,
     "log-button": logElement,
     "ln-button": lnElement,
@@ -639,6 +644,8 @@ function createCalculator({ storage = {} } = {}) {
     display: () => display.textContent,
     memoryValue,
     memoryIndicatorHidden: () => memoryIndicatorElement.hidden,
+    // Linha de expressão acima do visor (CALC-11): texto e se está escondida.
+    expressionLine: () => ({ text: expressionLineElement.textContent, hidden: expressionLineElement.hidden }),
     memoryAddFocused: () => memoryAddElement.focused,
     memoryRecallFocused: () => memoryRecallElement.focused,
     memoryClearFocused: () => memoryClearElement.focused,
@@ -677,8 +684,9 @@ describe("CALC-55: ui.js e keyboard.js não fazem conta", () => {
     return ENGINE_NAMES.filter((name) => new RegExp(`\\b${name}\\b`).test(code)).sort();
   }
 
-  test("ui.js usa do motor só o que desenha: ACTIONS, OPEN_PAREN, openDepth e trailingOperator", () => {
-    assert.deepEqual(usedFromEngine(UI_SOURCE), ["ACTIONS", "OPEN_PAREN", "openDepth", "trailingOperator"]);
+  // liveExpression (CALC-11) é o texto da linha de expressão: ui.js só o escreve no elemento, a regra fica no motor.
+  test("ui.js usa do motor só o que desenha: ACTIONS, OPEN_PAREN, liveExpression, openDepth e trailingOperator", () => {
+    assert.deepEqual(usedFromEngine(UI_SOURCE), ["ACTIONS", "OPEN_PAREN", "liveExpression", "openDepth", "trailingOperator"]);
   });
 
   test("keyboard.js usa do motor só o registro de ações e datasetOf", () => {
@@ -2285,6 +2293,189 @@ describe("CALC-66: critérios de aceite do indicador M no display", () => {
   });
 });
 
+// Valor de uma propriedade no bloco CSS de um seletor (ex.: declaration("\\.history-expression", "color") → "#a5a5a5").
+function declaration(selector, property) {
+  const block = CSS_SOURCE.match(new RegExp(`${selector}\\s*\\{([^}]*)\\}`));
+  assert.ok(block, `${selector} precisa de regra no CSS`);
+  const value = block[1].match(new RegExp(`\\b${property}:\\s*([^;]+);`));
+  assert.ok(value, `${selector} precisa de ${property}`);
+  return value[1].trim();
+}
+
+describe("CALC-11: critérios de aceite da linha de expressão acima do visor", () => {
+  test("1: visor em 0 e nenhuma operação: a tela não mostra linha de expressão", () => {
+    const calc = createCalculator({ storage: {} });
+    assert.equal(calc.display(), "0");
+    assert.equal(calc.expressionLine().hidden, true);
+  });
+
+  test("2: 1, 2, 3 sem operador: o visor mostra 123 e não há linha de expressão", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("1", "2", "3");
+    assert.equal(calc.display(), "123");
+    assert.equal(calc.expressionLine().hidden, true);
+  });
+
+  test("3: 123 + 123 sem igual: a linha mostra 123 + 123 e o visor mostra 123", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("1", "2", "3", "+", "1", "2", "3");
+    assert.equal(calc.display(), "123");
+    assert.deepEqual(calc.expressionLine(), { text: "123 + 123", hidden: false });
+  });
+
+  test("4: 2 + 3 × 4 sem igual: a linha mostra 2 + 3 × 4 e o visor mostra 4", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "3", "×", "4");
+    assert.equal(calc.display(), "4");
+    assert.equal(calc.expressionLine().text, "2 + 3 × 4");
+  });
+
+  test("5: (2 + 3 com o parêntese aberto: a linha mostra (2 + 3", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("(", "2", "+", "3");
+    assert.equal(calc.expressionLine().text, "(2 + 3");
+    assert.equal(calc.expressionLine().hidden, false);
+  });
+
+  test("6: 123 + 123 e igual: visor 246, sem linha acima, e o primeiro item do histórico tem 123 + 123 e 246", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("1", "2", "3", "+", "1", "2", "3", "=");
+    assert.equal(calc.display(), "246");
+    assert.equal(calc.expressionLine().hidden, true);
+    assert.deepEqual(calc.historyItemParts(0), { expression: "123 + 123", result: "246", label: "123 + 123 igual a 246, usar no visor" });
+  });
+
+  test("7: 2 + 9 e raiz quadrada do 9: o visor mostra 3 e a linha mostra 2 +", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "9", "√x");
+    assert.equal(calc.display(), "3");
+    assert.equal(calc.expressionLine().text, "2 +");
+  });
+
+  test("8: depois de igual, digitar 5 mostra 5 e nenhuma linha de expressão", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("1", "2", "3", "+", "1", "2", "3", "=", "5");
+    assert.equal(calc.display(), "5");
+    assert.equal(calc.expressionLine().hidden, true);
+  });
+
+  test("9: a linha de expressão tem a mesma fonte e cor da expressão do histórico", () => {
+    assert.equal(declaration("\\.live-expression", "font-size"), declaration("\\.history-expression", "font-size"));
+    assert.equal(declaration("\\.live-expression", "color"), declaration("\\.history-expression", "color"));
+    assert.equal(declaration("\\.live-expression", "font-variant-numeric"), declaration("\\.history-expression", "font-variant-numeric"));
+  });
+
+  test("10: visor em erro com operação: nenhuma linha de expressão aparece", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("5", "÷", "0", "=");
+    assert.equal(calc.display(), "Erro");
+    assert.equal(calc.expressionLine().hidden, true);
+  });
+
+  test("11: operação em andamento com linha visível, cancelada por AC: sem linha e sem item novo no histórico", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("1", "2", "3", "+", "1", "2", "3", "AC");
+    assert.equal(calc.expressionLine().hidden, true);
+    assert.deepEqual(calc.historyItems(), []);
+  });
+});
+
+describe("CALC-11: casos de borda da linha de expressão", () => {
+  test("um grupo fechado sem operador, como (5), não mostra linha", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("(", "5", ")");
+    assert.equal(calc.display(), "5");
+    assert.equal(calc.expressionLine().hidden, true);
+  });
+
+  test("um grupo fechado com operador mostra a expressão do grupo: (2 + 3) sem igual mostra (2 + 3)", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("(", "2", "+", "3", ")");
+    assert.equal(calc.display(), "5");
+    assert.equal(calc.expressionLine().text, "(2 + 3)");
+  });
+
+  test("depois de operador, o visor com 0 não entra na linha: 2 + mostra 2 +", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+");
+    assert.equal(calc.expressionLine().text, "2 +");
+  });
+
+  test("trocar o operador antes do segundo número troca a linha: 2 + × mostra 2 ×", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "×");
+    assert.equal(calc.expressionLine().text, "2 ×");
+  });
+
+  test("o resultado da função entra na linha quando vira operando: 2 + 9 √ e × mostra 2 + 3 ×, e depois 4 mostra 2 + 3 × 4", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "9", "√x", "×");
+    assert.equal(calc.expressionLine().text, "2 + 3 ×");
+    calc.press("4");
+    assert.equal(calc.display(), "4");
+    assert.equal(calc.expressionLine().text, "2 + 3 × 4");
+  });
+
+  test("dígito 0 depois de √ de 0 entra na linha: 2 + 0 √ e depois 0 mostra 2 + 0", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "0", "√x", "0");
+    assert.equal(calc.expressionLine().text, "2 + 0");
+  });
+
+  test("+/- depois de uma função mantém o número da função fora da linha: 2 + 9 √ +/- mostra 2 +", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "9", "√x", "+/-");
+    assert.equal(calc.display(), "-3");
+    assert.equal(calc.expressionLine().text, "2 +");
+  });
+
+  test("+/- num número digitado mantém o número na linha: 2 + 3 +/- mostra 2 + -3", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "3", "+/-");
+    assert.equal(calc.expressionLine().text, "2 + -3");
+  });
+
+  test("⌫ sem número editável não apaga a marca da função: 2 + 9 √ ⌫ continua mostrando 2 +", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "9", "√x");
+    calc.press("⌫");
+    assert.equal(calc.display(), "3");
+    assert.equal(calc.expressionLine().text, "2 +");
+  });
+
+  test("M+ depois de uma função não mexe na linha: 2 + 9 √ e M+ continua mostrando 2 +", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "9", "√x", "M+");
+    assert.equal(calc.expressionLine().text, "2 +");
+  });
+
+  test("MR como operando aparece na linha: com 5 na memória, 2 + MR mostra 2 + 5", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("5", "M+", "AC", "2", "+", "MR");
+    assert.equal(calc.expressionLine().text, "2 + 5");
+  });
+
+  test("% com soma pendente usa a função: 2 + 10 % mostra 0.2 no visor e 2 + na linha (o 0.2 não entra na linha)", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "10", "%");
+    assert.equal(calc.display(), "0.2");
+    assert.equal(calc.expressionLine().text, "2 +");
+  });
+
+  test("⌫ que zera o número em edição mostra o 0 como operando: 12 + 3 ⌫ mostra 12 + 0", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("1", "2", "+", "3", "⌫");
+    assert.equal(calc.display(), "0");
+    assert.equal(calc.expressionLine().text, "12 + 0");
+  });
+
+  test("a linha de expressão fica fora da região aria-live do visor e antes dele no HTML", () => {
+    assert.match(HTML_SOURCE, /<div id="live-expression" class="live-expression" hidden><\/div>/);
+    assert.ok(HTML_SOURCE.indexOf('id="live-expression"') < HTML_SOURCE.indexOf('id="display"'));
+    assert.doesNotMatch(HTML_SOURCE, /id="live-expression"[^>]*aria-live/);
+  });
+});
+
 describe("CALC-26: critérios de aceite do x² (quadrado)", () => {
   test("9 x² mostra 81", () => {
     const calc = createCalculator({ storage: {} });
@@ -3457,6 +3648,113 @@ describe("CALC-23: teclado, foco e estrutura do M-", () => {
   test("a grade científica tem 3 colunas do mesmo lado dos botões do teclado, à esquerda dele: .scientific antes de .keypad no DOM", () => {
     assert.match(CSS_SOURCE, /\.scientific\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*var\(--cell\)\);[^}]*\}/);
     assert.match(HTML_SOURCE, /<div class="panel">\s*<div class="scientific">[\s\S]*?<\/div>\s*<div class="keypad">/);
+  });
+});
+
+describe("CALC-16: layout do teclado desktop em grade de 7 colunas", () => {
+  // Posição de cada tecla no desktop: regra `[data-action="x"]` ou `[data-value="x"]` com grid-area (linha / coluna, ou linha / coluna / linha-fim / coluna-fim).
+  const REGRA_DESKTOP = /\[data-(?:action|value)="([^"]+)"\]\s*\{\s*grid-area:\s*([\d\s/]+);/g;
+  const POSICOES = new Map(
+    [...CSS_DESKTOP.matchAll(REGRA_DESKTOP)].map(([, chave, area]) => {
+      const [linha, coluna, linhaFim, colunaFim] = area.split("/").map((n) => Number(n.trim()));
+      return [chave, { linha, coluna, linhaFim: linhaFim ?? linha + 1, colunaFim: colunaFim ?? coluna + 1 }];
+    }),
+  );
+  // Teclas de cada bloco no HTML gerado: científico (de .scientific até .keypad) e numérico (de .keypad até a lista de atalhos).
+  const chavesDoTrecho = (trecho) =>
+    [...trecho.matchAll(/<button [^>]*?data-(?:action|value)="([^"]+)"/g)].map((m) => m[1]);
+  const CIENTIFICO = chavesDoTrecho(
+    HTML_SOURCE.slice(HTML_SOURCE.indexOf('<div class="scientific">'), HTML_SOURCE.indexOf('<div class="keypad">')),
+  );
+  const NUMERICO = chavesDoTrecho(
+    HTML_SOURCE.slice(HTML_SOURCE.indexOf('<div class="keypad">'), HTML_SOURCE.indexOf('<section class="shortcuts"')),
+  );
+  const TODAS = [...CIENTIFICO, ...NUMERICO];
+  // Células (linha,coluna) que uma tecla ocupa.
+  function celulas(pos) {
+    const lista = [];
+    for (let linha = pos.linha; linha < pos.linhaFim; linha += 1) {
+      for (let coluna = pos.coluna; coluna < pos.colunaFim; coluna += 1) {
+        lista.push(`${linha},${coluna}`);
+      }
+    }
+    return lista;
+  }
+
+  test("as 40 teclas (20 científicas e 20 numéricas) têm posição, dentro das 7 colunas e sem célula repetida", () => {
+    assert.equal(CIENTIFICO.length, 20);
+    assert.equal(NUMERICO.length, 20);
+    const ocupadas = new Set();
+    for (const chave of TODAS) {
+      const pos = POSICOES.get(chave);
+      assert.ok(pos, `${chave} sem posição no desktop`);
+      assert.ok(pos.coluna >= 1 && pos.colunaFim <= 8, `${chave} fora das 7 colunas`);
+      for (const celula of celulas(pos)) {
+        assert.ok(!ocupadas.has(celula), `${chave} ocupa a célula ${celula}, que já está em uso`);
+        ocupadas.add(celula);
+      }
+    }
+  });
+
+  test("o bloco científico e o numérico terminam na mesma linha (a 7): a última linha tem o mesmo topo e a mesma base", () => {
+    const ultimaLinha = (chaves) => Math.max(...chaves.map((chave) => POSICOES.get(chave).linhaFim - 1));
+    assert.equal(ultimaLinha(CIENTIFICO), 7);
+    assert.equal(ultimaLinha(NUMERICO), 7);
+  });
+
+  test("nenhuma linha do desktop tem uma tecla só: cada uma das 7 linhas tem pelo menos duas", () => {
+    for (let linha = 1; linha <= 7; linha += 1) {
+      const teclas = TODAS.filter((chave) => {
+        const pos = POSICOES.get(chave);
+        return pos.linha <= linha && linha < pos.linhaFim;
+      });
+      assert.ok(teclas.length >= 2, `linha ${linha} tem ${teclas.length} tecla(s)`);
+    }
+  });
+
+  test("( e ) ficam na mesma linha, lado a lado, com ( antes de )", () => {
+    const abre = POSICOES.get("open-paren");
+    const fecha = POSICOES.get("close-paren");
+    assert.equal(fecha.linha, abre.linha);
+    assert.equal(fecha.coluna, abre.coluna + 1);
+  });
+
+  test("MC, MR, M+ e M- ficam na mesma linha, e nenhuma outra tecla ocupa essa linha", () => {
+    const memoria = ["memory-clear", "memory-recall", "memory-add", "memory-subtract"].map((c) => POSICOES.get(c));
+    const linha = memoria[0].linha;
+    assert.ok(memoria.every((pos) => pos.linha === linha && pos.linhaFim === linha + 1));
+    const outras = TODAS.filter((chave) => !chave.startsWith("memory-") && POSICOES.get(chave).linha === linha);
+    assert.deepEqual(outras, []);
+  });
+
+  test("o 0 ocupa duas colunas (4 e 5) na linha 6, e o . fica ao lado dele", () => {
+    const zero = POSICOES.get("0");
+    assert.equal(zero.linha, 6);
+    assert.equal(zero.coluna, 4);
+    assert.equal(zero.colunaFim, 6);
+    assert.equal(POSICOES.get(".").coluna, 6);
+    assert.equal(POSICOES.get(".").linha, 6);
+  });
+
+  test("as regras da grade de 7 colunas estão só no bloco de 768px: o CSS base (mobile) não tem grid-area nem display: contents", () => {
+    assert.doesNotMatch(CSS_BASE, /grid-area|display:\s*contents/);
+    assert.match(CSS_DESKTOP, /\.panel\s*\{[^}]*display:\s*grid;[^}]*repeat\(7,\s*var\(--cell\)\)/);
+    assert.match(CSS_DESKTOP, /\.scientific > button\s*\{\s*padding:\s*0;/);
+  });
+
+  test("o ADR 0001 existe e registra a limitação de tabulação, com o follow-up CALC-19", () => {
+    const adr = path.join(ROOT, "docs", "adr", "0001-teclado-desktop-por-grade-css.md");
+    assert.ok(fs.existsSync(adr), "precisa existir docs/adr/0001-teclado-desktop-por-grade-css.md");
+    const texto = fs.readFileSync(adr, "utf8");
+    assert.match(texto, /tabulação/);
+    assert.match(texto, /segue o DOM/);
+    assert.match(texto, /CALC-19/);
+  });
+
+  test("o topo de src/keypad.js não afirma que a ordem na tela é a de tabulação no desktop, e aponta para o ADR", () => {
+    const topo = fs.readFileSync(path.join(ROOT, "src", "keypad.js"), "utf8").split("\n").slice(0, 4).join("\n");
+    assert.doesNotMatch(topo, /ordem na tela \(que é a ordem de tabulação\)/);
+    assert.match(topo, /docs\/adr\/0001-teclado-desktop-por-grade-css\.md/);
   });
 });
 
