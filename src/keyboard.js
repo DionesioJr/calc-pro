@@ -9,6 +9,10 @@ const ACTION_BY_KEY = new Map(ACTIONS.flatMap((action) => (action.keys ?? []).ma
 // Ids dos botões fora do teclado numérico que têm tecla (M+, MR, MC, M-, π, x!, xʸ, ( e )): o destaque de tecla pressionada usa esta lista.
 const KEY_BUTTON_IDS = ACTIONS.filter((action) => action.keys && action.buttonId).map((action) => action.buttonId);
 
+// Ids de todos os botões fora do teclado numérico (linha de funções, memória, DEG/RAD). No desktop (CALC-19) eles também ficam
+// dentro de .keypad, então a origem do botão se lê pelo id, não pela posição no DOM.
+const OUTSIDE_KEYPAD_IDS = ACTIONS.filter((action) => action.buttonId).map((action) => action.buttonId);
+
 // Botões que recebem as mesmas teclas além do teclado numérico: o destaque e o efeito de tecla pressionada usam esta lista.
 let pressableButtons = [];
 
@@ -21,7 +25,9 @@ const heldKeys = new Map();
 function bindKeyboard(doc, win, actions) {
   heldKeys.clear();
   const keypad = doc.querySelector(".keypad");
-  const buttons = keypad ? Array.from(keypad.querySelectorAll("button")) : [];
+  const buttons = keypad
+    ? Array.from(keypad.querySelectorAll("button")).filter((button) => isKeypadKey(button, keypad))
+    : [];
   pressableButtons = [...buttons, ...KEY_BUTTON_IDS.map((id) => doc.getElementById(id))].filter(Boolean);
 
   doc.addEventListener("keydown", (event) => {
@@ -37,13 +43,13 @@ function bindKeyboard(doc, win, actions) {
       }
       return;
     }
-    // Enter com o foco num botão fora do teclado (ex.: Limpar histórico) aciona esse botão, não o igual.
+    // Enter com o foco num botão fora do teclado (ex.: Limpar histórico, ou sen no desktop) aciona esse botão, não o igual.
     if (
       event.key === "Enter" &&
       event.target &&
       event.target.tagName === "BUTTON" &&
       keypad &&
-      !keypad.contains(event.target)
+      !isKeypadKey(event.target, keypad)
     ) {
       return;
     }
@@ -68,6 +74,11 @@ function bindKeyboard(doc, win, actions) {
   if (win) {
     win.addEventListener("blur", releaseAllKeys);
   }
+}
+
+// Botão do teclado numérico (dígitos, operadores, AC, ⌫, =): está em .keypad e não é um botão fora dele.
+function isKeypadKey(button, keypad) {
+  return keypad.contains(button) && !OUTSIDE_KEYPAD_IDS.includes(button.id);
 }
 
 // Tecla → dataset no mesmo formato de data-value/data-action; null se a tecla não é usada pela calculadora.

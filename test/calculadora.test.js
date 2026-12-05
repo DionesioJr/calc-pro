@@ -5199,11 +5199,15 @@ function painelDoHtml(html) {
 // Documento mínimo: os dois contêineres, os botões por id (os de função são buscados pelo id) e o restante como elementos vazios.
 function documentoDoPainel(painel) {
   const todos = () => [...botoesDescendentes(painel.scientific), ...botoesDescendentes(painel.keypad)];
+  const ouvintes = {};
   return {
+    ouvintes,
     querySelector: (seletor) => (seletor === ".scientific" ? painel.scientific : seletor === ".keypad" ? painel.keypad : null),
     getElementById: (id) => todos().find((botao) => botao.id === id) ?? createElementMock("div"),
     createElement: (tagName) => createElementMock(tagName),
-    addEventListener() {},
+    addEventListener(tipo, ouvinte) {
+      (ouvintes[tipo] ??= []).push(ouvinte);
+    },
   };
 }
 
@@ -5248,8 +5252,38 @@ function montarCalculadoraNaLargura(largura) {
   area.appendChild(painel.scientific);
   area.appendChild(painel.keypad);
   const janela = janelaComLargura(largura);
-  const app = start(documentoDoPainel(painel), janela.win, createLocalStorage({}));
-  return { ...painel, display, raiz, ...janela, app };
+  const doc = documentoDoPainel(painel);
+  const app = start(doc, janela.win, createLocalStorage({}));
+  return { ...painel, display, raiz, ...janela, app, doc };
+}
+
+// Tecla do teclado físico (keydown ou keyup) no documento montado. Devolve o evento, para checar preventDefault.
+function teclaNoDesktop(calc, tipo, tecla, { target = calc.raiz, code = "" } = {}) {
+  const evento = {
+    key: tecla,
+    code,
+    target,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    },
+  };
+  for (const ouvinte of calc.doc.ouvintes[tipo] ?? []) {
+    ouvinte(evento);
+  }
+  return evento;
+}
+
+// Enter com o foco num botão. Se a calculadora não cancela o evento, o navegador aciona o botão focado (clique nativo).
+function enterComFocoNo(calc, botao) {
+  const evento = teclaNoDesktop(calc, "keydown", "Enter", { target: botao });
+  if (!evento.defaultPrevented) {
+    botao.click();
+  }
+  return evento;
 }
 
 // Tab simulado, pelas regras de navegação sequencial do navegador: só entram elementos focáveis (button, ou qualquer nó com
@@ -5431,6 +5465,47 @@ describe("CALC-19: ordem de tabulação do teclado no desktop", () => {
 
   test("o teclado vira uma grade de 7 colunas só no desktop: 3 colunas científicas e 4 básicas, no mesmo lado dos botões", () => {
     assert.match(CSS_DESKTOP, /\.teclado-unico\s*\{\s*grid-template-columns:\s*repeat\(3,\s*var\(--cell\)\)\s*repeat\(4,\s*var\(--cell\)\);\s*\}/);
+  });
+
+  test("no desktop, Enter com o foco num dos 20 botões de função age como o clique desse botão, em 500 e 800px (não vira igual)", () => {
+    for (const largura of [500, 800]) {
+      const calc = montarCalculadoraNaLargura(largura);
+      const funcoes = todosOsBotoes(calc).filter((botao) => botao.id !== "");
+      assert.equal(funcoes.length, 20);
+      for (const botao of funcoes) {
+        sequenciaDe(calc, ["AC", "2", "+", "3"]);
+        const { state: esperado } = handleButton(calc.app.getState(), botao.dataset);
+        const evento = enterComFocoNo(calc, botao);
+        assert.equal(evento.defaultPrevented, false, `Enter em ${botao.textContent} na largura ${largura}`);
+        const depois = calc.app.getState();
+        assert.deepEqual(
+          { current: depois.current, memory: depois.memory, angleUnit: depois.angleUnit },
+          { current: esperado.current, memory: esperado.memory, angleUnit: esperado.angleUnit },
+          `botão ${botao.textContent} na largura ${largura}`,
+        );
+      }
+    }
+  });
+
+  test("no desktop, Enter com o foco num botão do teclado numérico continua sendo igual: 2 + 3, Enter com foco no 7 resulta em 5", () => {
+    for (const largura of [500, 800]) {
+      const calc = montarCalculadoraNaLargura(largura);
+      sequenciaDe(calc, ["AC", "2", "+", "3"]);
+      const evento = enterComFocoNo(calc, todosOsBotoes(calc).find((botao) => botao.textContent === "7"));
+      assert.equal(evento.defaultPrevented, true, `largura ${largura}`);
+      assert.equal(calc.app.getState().current, "5", `largura ${largura}`);
+    }
+  });
+
+  test("no desktop, a tecla física realça só o botão que tem a tecla: m realça M+, e nenhum botão de função sem tecla", () => {
+    const calc = montarCalculadoraNaLargura(800);
+    teclaNoDesktop(calc, "keydown", "m", { code: "KeyM" });
+    const realcados = todosOsBotoes(calc)
+      .filter((botao) => botao.classList.contains("is-pressed"))
+      .map((botao) => botao.textContent);
+    assert.deepEqual(realcados, ["M+"]);
+    teclaNoDesktop(calc, "keyup", "m", { code: "KeyM" });
+    assert.equal(todosOsBotoes(calc).some((botao) => botao.classList.contains("is-pressed")), false);
   });
 
   test("o ADR da abordagem existe e registra a decisão, as alternativas e o motivo", () => {
