@@ -68,17 +68,33 @@ body {
     border-radius: 1.5rem;
   }
 
-  /* Calculadora no centro exato, na coluna do meio; o histórico ocupa a coluna da direita (regra em historico.css). */
+  /* Entre 768px e 1023px: uma coluna só, calculadora em cima e histórico embaixo, centralizados. */
   .layout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
     align-items: start;
+    row-gap: 1.5rem;
+    /* Teto do conjunto: 1200px em telas até 2000px; acima disso, 60% da viewport (ficha CALC-9). */
+    max-width: max(1200px, 60vw);
+  }
+
+  .calculator {
+    width: 360px;
+  }
+}
+
+/* A partir de 1024px: calculadora no centro exato, na coluna do meio; o histórico ocupa a coluna da direita
+ * (posição em historico.css). O conjunto cresce até o teto de max(1200px, 60vw) definido no bloco de 768px. */
+@media (min-width: 1024px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    justify-items: start;
     column-gap: 1.5rem;
   }
 
   .calculator {
     grid-column: 2;
-    width: 360px;
   }
 }
 

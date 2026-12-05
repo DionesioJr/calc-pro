@@ -5551,3 +5551,32 @@ describe("CALC-19: ordem de tabulação do teclado no desktop", () => {
     assert.match(adr, /## Motivo/);
   });
 });
+
+describe("CALC-9: critérios de aceite do aproveitamento da tela desktop", () => {
+  // Blocos de tema.css: 768px a 1023px (uma coluna, com teto max(1200px, 60vw)) e a partir de 1024px (três colunas).
+  const TEMA = CSS_FILES[0];
+  const HISTORICO = CSS_FILES[3];
+  const BLOCO_768 = TEMA.split("@media (min-width: 768px)")[1].split("@media (min-width: 1024px)")[0];
+  const BLOCO_1024 = TEMA.split("@media (min-width: 1024px)")[1].split("@media (max-width: 767px)")[0];
+  const HISTORICO_768 = HISTORICO.split("@media (min-width: 768px)")[1].split("@media (min-width: 1024px)")[0];
+
+  test("a partir de 1440px o conjunto tem max-width de max(1200px, 60vw): 1200px até 2000px e 60% da viewport acima disso", () => {
+    assert.match(BLOCO_768, /\.layout\s*\{[^}]*max-width:\s*max\(1200px,\s*60vw\);[^}]*\}/);
+  });
+
+  test("entre 768px e 1023px o conjunto fica em uma coluna só: calculadora em cima e histórico embaixo", () => {
+    assert.match(BLOCO_768, /\.layout\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);[^}]*\}/);
+    assert.doesNotMatch(BLOCO_768, /minmax\(0,\s*1fr\)\s*auto/);
+    assert.doesNotMatch(HISTORICO_768, /grid-column/);
+  });
+
+  test("a partir de 1024px volta para três colunas: calculadora no meio e histórico na direita", () => {
+    assert.match(BLOCO_1024, /\.layout\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*auto\s*minmax\(0,\s*1fr\);[^}]*\}/);
+    assert.match(BLOCO_1024, /\.calculator\s*\{[^}]*grid-column:\s*2;[^}]*\}/);
+    assert.match(HISTORICO.split("@media (min-width: 1024px)")[1], /\.history\s*\{[^}]*grid-column:\s*3;[^}]*\}/);
+  });
+
+  test("abaixo de 768px (mobile) o teto de max(1200px, 60vw) não se aplica: o .layout do mobile não tem max-width", () => {
+    assert.doesNotMatch(MOBILE_CSS, /max-width:\s*max\(1200px/);
+>  });
+});
