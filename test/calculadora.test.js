@@ -100,7 +100,8 @@ function createClassList() {
   };
 }
 
-const DISPLAY_SIZE_CLASSES = ["display-64", "display-48", "display-40"];
+// Classes de tamanho do visor abaixo do padrão de 64px (que não tem classe própria).
+const DISPLAY_SIZE_CLASSES = ["display-48", "display-40"];
 
 // Botão com dataset, classList e atributos (setAttribute/getAttribute), como no navegador.
 function createButton(dataset) {
@@ -162,9 +163,28 @@ function createLocalStorage(storage) {
   };
 }
 
+// Largura do visor simulada (CALC-23): coluna de 320px com 16px de padding (0.5rem de cada lado). Cada caractere
+// ocupa charWidthEm vezes o tamanho da fonte (0.55em é a referência de fonte sem serifa com dígitos). Não é medição
+// de navegador: o tamanho real do texto no Chrome/Edge fica para a verificação visual.
+const VISOR_WIDTH_PX = 320;
+const VISOR_PADDING_PX = 16;
+const CHAR_WIDTH_EM = 0.55;
+
 // storage: objeto que faz o papel do localStorage; passe o mesmo objeto para simular recarregar a página.
-function createCalculator({ storage = {} } = {}) {
-  const display = { textContent: "", classList: createClassList() };
+// charWidthEm: largura de caractere usada na medição simulada do visor (padrão CHAR_WIDTH_EM).
+function createCalculator({ storage = {}, charWidthEm = CHAR_WIDTH_EM } = {}) {
+  const classes = createClassList();
+  const fontSizePx = () => (classes.contains("display-40") ? 40 : classes.contains("display-48") ? 48 : 64);
+  const display = {
+    textContent: "",
+    classList: classes,
+    get clientWidth() {
+      return VISOR_WIDTH_PX;
+    },
+    get scrollWidth() {
+      return display.textContent.length * charWidthEm * fontSizePx() + VISOR_PADDING_PX;
+    },
+  };
   const historyList = createElementMock("ol");
   const historyEmpty = createElementMock("p");
   const historyActions = createElementMock("div");
@@ -504,11 +524,11 @@ function createCalculator({ storage = {} } = {}) {
     return { display: display.textContent, handled: event.defaultPrevented };
   }
 
-  // Classe de tamanho de fonte que o display tem agora (uma só).
+  // Classe de tamanho de fonte que o display tem agora. Sem classe de tamanho, a fonte é o padrão de 64px.
   function fontSizeClass() {
     const active = DISPLAY_SIZE_CLASSES.filter((name) => display.classList.contains(name));
-    assert.equal(active.length, 1, "o display deve ter exatamente uma classe de tamanho");
-    return active[0];
+    assert.ok(active.length <= 1, "o display não pode ter mais de uma classe de tamanho");
+    return active[0] ?? "display-64";
   }
 
   // Dispara um keydown do teclado físico e devolve o evento (para checar preventDefault).
@@ -1163,56 +1183,44 @@ describe("CALC-7: critérios de aceite de erro, dígitos, arredondamento e fonte
     assert.equal(calc.press("0", ".", "1", "2", "3", "4", "5", "6", "7", "8"), "0.12345678");
   });
 
-  test("fonte de 64px com até 6 caracteres: 12345 e 12345. (6 caracteres) usam display-64", () => {
+  test("fonte de 64px enquanto cabe em uma linha: 12345678 (8 caracteres) usa a fonte padrão, sem classe de tamanho", () => {
     const calc = createCalculator();
-    assert.equal(calc.press("1", "2", "3", "4", "5"), "12345");
-    assert.equal(calc.fontSizeClass(), "display-64");
-    assert.equal(calc.press("."), "12345.");
+    assert.equal(calc.press("1", "2", "3", "4", "5", "6", "7", "8"), "12345678");
     assert.equal(calc.fontSizeClass(), "display-64");
   });
 
-  test("o sinal conta no tamanho: -12345 (6 caracteres) usa display-64 e -123456 (7) usa display-48", () => {
+  test("9 caracteres não cabem em 64px: 123456789 usa display-48, que cabe", () => {
     const calc = createCalculator();
-    assert.equal(calc.press("1", "2", "3", "4", "5", "+/-"), "-12345");
-    assert.equal(calc.fontSizeClass(), "display-64");
-    assert.equal(calc.press("6"), "-123456");
+    assert.equal(calc.press("1", "2", "3", "4", "5", "6", "7", "8", "9"), "123456789");
     assert.equal(calc.fontSizeClass(), "display-48");
   });
 
-  test("Erro usa a fonte de 64px (5 caracteres)", () => {
+  test("o sinal e o ponto contam como caracteres: -1234567 (8) fica em 64px e -12345678 (9) passa para 48px", () => {
+    const calc = createCalculator();
+    assert.equal(calc.press("1", "2", "3", "4", "5", "6", "7", "+/-"), "-1234567");
+    assert.equal(calc.fontSizeClass(), "display-64");
+    assert.equal(calc.press("8"), "-12345678");
+    assert.equal(calc.fontSizeClass(), "display-48");
+  });
+
+  test("Erro cabe em 64px (5 caracteres) e usa a fonte padrão", () => {
     const calc = createCalculator();
     calc.press("5", "÷", "0", "=");
     assert.equal(calc.fontSizeClass(), "display-64");
   });
 
-  test("fonte de 48px com 7 ou 8 caracteres: 1234567 e -1234567 usam display-48", () => {
-    const calc = createCalculator();
-    assert.equal(calc.press("1", "2", "3", "4", "5", "6", "7"), "1234567");
-    assert.equal(calc.fontSizeClass(), "display-48");
-    assert.equal(calc.press("8"), "12345678");
-    assert.equal(calc.fontSizeClass(), "display-48");
-  });
-
-  test("fonte de 40px com 9 caracteres: 123456789 usa display-40", () => {
-    const calc = createCalculator();
+  test("quando nem 40px cabe, a fonte fica em display-40 e o valor completo continua no estado (o CSS corta com reticências)", () => {
+    // Caractere mais largo (0.9em): 9 dígitos não cabem nem em 40px (9 × 0.9 × 40 + 16 = 340 > 320).
+    const calc = createCalculator({ charWidthEm: 0.9 });
     assert.equal(calc.press("1", "2", "3", "4", "5", "6", "7", "8", "9"), "123456789");
     assert.equal(calc.fontSizeClass(), "display-40");
   });
 
-  test("sinal e ponto contam como caracteres: -1234567 (8 caracteres) usa display-48 e 1234567. (8) também", () => {
-    const calc = createCalculator();
-    calc.press("1", "2", "3", "4", "5", "6", "7", "+/-");
-    assert.equal(calc.fontSizeClass(), "display-48");
-    const calc2 = createCalculator();
-    calc2.press("1", "2", "3", "4", "5", "6", "7", ".");
-    assert.equal(calc2.fontSizeClass(), "display-48");
-  });
-
-  test("a fonte volta a diminuir ao apagar: 123456789 com Backspace usa display-48", () => {
+  test("a fonte volta a crescer ao apagar: 123456789 com Backspace fica em 12345678 e usa a fonte padrão de 64px", () => {
     const calc = createCalculator();
     calc.press("1", "2", "3", "4", "5", "6", "7", "8", "9");
     assert.equal(calc.type("Backspace"), "12345678");
-    assert.equal(calc.fontSizeClass(), "display-48");
+    assert.equal(calc.fontSizeClass(), "display-64");
   });
 });
 
@@ -2246,6 +2254,38 @@ describe("CALC-22: estrutura e estilo do M+ e do indicador", () => {
   });
 });
 
+describe("CALC-23: visor com expressão e resultado em destaque", () => {
+  // Regra base do .display (a primeira ocorrência de ".display {" é a do bloco principal, antes do mobile).
+  const DISPLAY_RULE = CSS_SOURCE.match(/\.display\s*\{[^}]*\}/)[0];
+
+  test("o resultado não quebra linha: .display tem white-space: nowrap e não usa overflow-wrap", () => {
+    assert.match(DISPLAY_RULE, /white-space:\s*nowrap;/);
+    assert.doesNotMatch(DISPLAY_RULE, /overflow-wrap/);
+  });
+
+  test("o corte no fim: .display tem overflow: hidden e text-overflow: ellipsis (reticências)", () => {
+    assert.match(DISPLAY_RULE, /overflow:\s*hidden;/);
+    assert.match(DISPLAY_RULE, /text-overflow:\s*ellipsis;/);
+  });
+
+  test("tamanhos: .display-48 e .display-40 existem, e o padrão do .display é 4rem (64px)", () => {
+    assert.match(CSS_SOURCE, /\.display-48\s*\{\s*font-size:\s*3rem;/);
+    assert.match(CSS_SOURCE, /\.display-40\s*\{\s*font-size:\s*2\.5rem;/);
+    assert.match(DISPLAY_RULE, /font-size:\s*4rem;/);
+  });
+
+  test("mobile: o visor é bloco (reticências não funcionam em flex) e não tem display: flex", () => {
+    const mobileDisplay = CSS_SOURCE.match(/@media \(max-width: 767px\) \{\s*\.status \{[^}]*\}\s*\.display \{([^}]*)\}/);
+    assert.ok(mobileDisplay, "o bloco mobile de .display não foi encontrado");
+    assert.doesNotMatch(mobileDisplay[1], /display:\s*flex/);
+  });
+
+  test("'2nd' e 'DEG' continuam no DOM com o mesmo texto de antes", () => {
+    assert.match(HTML_SOURCE, /id="secondary-toggle"[^>]*>2nd<\/button>/);
+    assert.match(HTML_SOURCE, /id="angle-unit"[^>]*>DEG<\/button>/);
+  });
+});
+
 describe("CALC-66: critérios de aceite do indicador M no display", () => {
   test("M aparece após M+ e após M- com valor diferente de zero, e some após MC: 5, M+, 8, M- mostra o M com memória -3; MC esconde", () => {
     const calc = createCalculator({ storage: {} });
@@ -3149,10 +3189,10 @@ describe("CALC-36: casos de borda do π", () => {
     assert.deepEqual(calc.historyItems(), ["2 + 3.14159265 = 5.14159265"]);
   });
 
-  test("o visor de 10 caracteres usa a fonte de 40px: π usa display-40", () => {
+  test("o visor de 10 caracteres não cabe em 64px e usa a fonte de 48px: π (3.14159265) usa display-48", () => {
     const calc = createCalculator({ storage: {} });
     calc.press("π");
-    assert.equal(calc.fontSizeClass(), "display-40");
+    assert.equal(calc.fontSizeClass(), "display-48");
   });
 
   test("π sozinho não grava no histórico nem mexe na memória: 5 M+, AC, π mantém a memória em 5", () => {
@@ -3254,10 +3294,10 @@ describe("CALC-37: casos de borda do e", () => {
     assert.equal(calc.press("x²"), "7.38905611");
   });
 
-  test("o visor de 10 caracteres usa a fonte de 40px: e usa display-40", () => {
+  test("o visor de 10 caracteres não cabe em 64px e usa a fonte de 48px: e (2.71828183) usa display-48", () => {
     const calc = createCalculator({ storage: {} });
     calc.press("e");
-    assert.equal(calc.fontSizeClass(), "display-40");
+    assert.equal(calc.fontSizeClass(), "display-48");
   });
 
   test("e sozinho não grava no histórico nem mexe na memória: 5 M+, AC, e mantém a memória em 5", () => {
@@ -3400,10 +3440,10 @@ describe("CALC-27: critérios de aceite do √x", () => {
     assert.equal(calc.press("1", "6", "√x"), "4");
   });
 
-  test("√2 mostra 1.41421356 (8 casas, 9 algarismos, dentro do limite) e usa a fonte de 40px", () => {
+  test("√2 mostra 1.41421356 (8 casas, 9 algarismos, dentro do limite) e usa a fonte de 48px (não cabe em 64px)", () => {
     const calc = createCalculator({ storage: {} });
     assert.equal(calc.press("2", "√x"), "1.41421356");
-    assert.equal(calc.fontSizeClass(), "display-40");
+    assert.equal(calc.fontSizeClass(), "display-48");
   });
 
   test("√(-1) mostra Erro: 1, +/-, √x resulta em Erro", () => {
