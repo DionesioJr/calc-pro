@@ -173,6 +173,11 @@ function createCalculator({ storage = {} } = {}) {
   const historyPanel = createElementMock("section");
   const historyOpenButton = createElementMock("button");
   const historyCloseButton = createElementMock("button");
+  // Legenda de atalhos (CALC-18): botão do título e wrapper da lista começam recolhidos, como no HTML.
+  const shortcutsToggleElement = createElementMock("button");
+  shortcutsToggleElement.setAttribute("aria-expanded", "false");
+  const shortcutsBodyElement = createElementMock("div");
+  shortcutsBodyElement.hidden = true;
   const calculatorMain = createElementMock("main");
   // MC fica fora do teclado, antes do MR na linha da memória, como em index.html.
   const memoryClearElement = createElementMock("button");
@@ -298,6 +303,8 @@ function createCalculator({ storage = {} } = {}) {
     "history-panel": historyPanel,
     "history-open": historyOpenButton,
     "history-close": historyCloseButton,
+    "shortcuts-toggle": shortcutsToggleElement,
+    "shortcuts-body": shortcutsBodyElement,
     calculator: calculatorMain,
     "memory-clear": memoryClearElement,
     "memory-recall": memoryRecallElement,
@@ -612,6 +619,10 @@ function createCalculator({ storage = {} } = {}) {
     clickClear,
     tapHistoryOpen,
     tapHistoryClose,
+    // Legenda de atalhos (CALC-18): clique no botão do título e estado que a interface mostra.
+    tapShortcutsToggle: () => shortcutsToggleElement.dispatch("click"),
+    shortcutsExpanded: () => shortcutsToggleElement.getAttribute("aria-expanded"),
+    shortcutsBodyHidden: () => shortcutsBodyElement.hidden,
     historyClear,
     panelShown: () => historyPanel.classList.contains("is-open"),
     openButtonExpanded: () => historyOpenButton.getAttribute("aria-expanded"),
@@ -3900,7 +3911,10 @@ describe("CALC-42: critérios de aceite dos atalhos das funções avançadas", (
 
   test("lista de atalhos na tela: section com título e uma tecla (kbd) para cada atalho", () => {
     assert.match(HTML_SOURCE, /<section class="shortcuts" aria-labelledby="shortcuts-title">/);
-    assert.match(HTML_SOURCE, /<h2 id="shortcuts-title" class="shortcuts-title">Atalhos de teclado<\/h2>/);
+    assert.match(
+      HTML_SOURCE,
+      /<h2 id="shortcuts-title" class="shortcuts-title"><button type="button" id="shortcuts-toggle" class="shortcuts-toggle" aria-expanded="false" aria-controls="shortcuts-body">Atalhos de teclado<span class="shortcuts-toggle-icon" aria-hidden="true">▾<\/span><\/button><\/h2>/,
+    );
     assert.ok(HTML_SOURCE.includes("<kbd>(</kbd> <kbd>)</kbd>"));
     for (const key of ["^", "p", "!", "m", "_", "r", "c"]) {
       assert.ok(HTML_SOURCE.includes(`<kbd>${key}</kbd>`), `atalho ${key} na lista`);
@@ -3911,6 +3925,55 @@ describe("CALC-42: critérios de aceite dos atalhos das funções avançadas", (
     assert.match(HTML_SOURCE, /<\/div>\s*<section class="shortcuts"[\s\S]*<\/section>\s*<\/main>/);
     assert.match(CSS_SOURCE, /\.shortcuts\s*\{[^}]*color:\s*#a5a5a5;[^}]*\}/);
     assert.match(MOBILE_CSS, /\.shortcuts\s*\{\s*display:\s*none;\s*\}/);
+  });
+});
+
+// CALC-18: a legenda de atalhos começa recolhida no desktop e abre e fecha pelo botão do título.
+describe("CALC-18: legenda de atalhos recolhível", () => {
+  // As nove teclas da legenda (parênteses contam como uma).
+  const SHORTCUT_KEYS = ["(", "^", "p", "!", "m", "_", "r", "c", "E"];
+
+  test("começa recolhida: botão com aria-expanded=\"false\" e corpo da lista com hidden", () => {
+    const calc = createCalculator({ storage: {} });
+    assert.equal(calc.shortcutsExpanded(), "false");
+    assert.equal(calc.shortcutsBodyHidden(), true);
+    assert.match(HTML_SOURCE, /<div id="shortcuts-body" class="shortcuts-body" hidden>/);
+  });
+
+  test("clique no botão abre a lista e um segundo clique fecha, com aria-expanded acompanhando", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.tapShortcutsToggle();
+    assert.equal(calc.shortcutsExpanded(), "true");
+    assert.equal(calc.shortcutsBodyHidden(), false);
+    calc.tapShortcutsToggle();
+    assert.equal(calc.shortcutsExpanded(), "false");
+    assert.equal(calc.shortcutsBodyHidden(), true);
+  });
+
+  test("[hidden] vence o display da lista: a regra .shortcuts-body[hidden] fica no CSS", () => {
+    assert.match(CSS_SOURCE, /\.shortcuts-body\[hidden\]\s*\{\s*display:\s*none;\s*\}/);
+  });
+
+  test("o botão tem foco visível e o ícone ▾ fica fora do nome acessível (aria-hidden)", () => {
+    assert.match(CSS_SOURCE, /\.shortcuts-toggle:focus-visible\s*\{[^}]*outline:/);
+    assert.match(HTML_SOURCE, /<span class="shortcuts-toggle-icon" aria-hidden="true">▾<\/span>/);
+  });
+
+  test("tamanho de 13px nos nomes e descrições e cor #a5a5a5 sobre o fundo preto não mudaram", () => {
+    assert.match(CSS_SOURCE, /\.shortcuts-list\s*\{[^}]*font-size:\s*0\.8125rem;[^}]*\}/);
+    assert.match(CSS_SOURCE, /\.shortcuts\s*\{[^}]*color:\s*#a5a5a5;[^}]*\}/);
+  });
+
+  test("cada um dos nove atalhos dá o mesmo resultado com a legenda aberta ou fechada", () => {
+    for (const key of SHORTCUT_KEYS) {
+      const closed = createCalculator({ storage: {} });
+      const opened = createCalculator({ storage: {} });
+      opened.tapShortcutsToggle();
+      closed.type("2", key);
+      opened.type("2", key);
+      assert.equal(opened.display(), closed.display(), `display com o atalho ${key}`);
+      assert.equal(opened.memoryValue(), closed.memoryValue(), `memória com o atalho ${key}`);
+    }
   });
 });
 
