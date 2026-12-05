@@ -63,7 +63,8 @@ const CSS_SOURCE = CSS_FILES.join("\n");
 // Partes antes e depois do corte de 768px, de cada arquivo (cada um tem o seu bloco desktop).
 const DESKTOP_MEDIA = "@media (min-width: 768px)";
 const CSS_BASE = CSS_FILES.map((css) => css.split(DESKTOP_MEDIA)[0]).join("\n");
-const CSS_DESKTOP = CSS_FILES.map((css) => css.split(DESKTOP_MEDIA)[1] ?? "").join("\n");
+// Tudo a partir do primeiro corte de 768px: teclado.css tem dois blocos desktop (CALC-19 e CALC-16), e o segundo não pode ficar de fora.
+const CSS_DESKTOP = CSS_FILES.map((css) => css.split(DESKTOP_MEDIA).slice(1).join(DESKTOP_MEDIA)).join("\n");
 
 // Teclas usadas nos testes, com os mesmos data-* que index.html define para cada botão.
 const KEY_DATASET = {
@@ -2459,7 +2460,7 @@ describe("CALC-11: casos de borda da linha de expressão", () => {
 
   test("% com soma pendente usa a função: 2 + 10 % mostra 0.2 no visor e 2 + na linha (o 0.2 não entra na linha)", () => {
     const calc = createCalculator({ storage: {} });
-    calc.press("2", "+", "10", "%");
+    calc.press("2", "+", "1", "0", "%");
     assert.equal(calc.display(), "0.2");
     assert.equal(calc.expressionLine().text, "2 +");
   });
@@ -3081,7 +3082,7 @@ describe("CALC-41: estrutura e foco do botão DEG/RAD", () => {
   test("o botão DEG/RAD fica na linha de status, acima do visor (fora do teclado), como um botão nativo", () => {
     assert.match(
       HTML_SOURCE,
-      /<div class="status">[\s\S]*?<button type="button" id="angle-unit" class="angle-unit" data-action="angle-unit"[^>]*>DEG<\/button>\s*<\/div>\s*<output id="display"/,
+      /<div class="status">[\s\S]*?<button type="button" id="angle-unit" class="angle-unit" data-action="angle-unit"[^>]*>DEG<\/button>\s*<\/div>\s*(?:<div id="live-expression"[^>]*><\/div>\s*)?<output id="display"/,
     );
   });
 
@@ -4266,14 +4267,19 @@ describe("CALC-18: legenda de atalhos recolhível", () => {
   });
 
   test("cada um dos nove atalhos dá o mesmo resultado com a legenda aberta ou fechada", () => {
+    // Uma calculadora por vez: o harness compartilha o estado de src/main.js entre instâncias (ver a nota no teste de copiar e colar),
+    // então a segunda calculadora criada passaria a receber as teclas da primeira. Lê-se o resultado da fechada antes de criar a aberta.
     for (const key of SHORTCUT_KEYS) {
       const closed = createCalculator({ storage: {} });
+      closed.type("2", key);
+      const displayFechada = closed.display();
+      const memoriaFechada = closed.memoryValue();
+
       const opened = createCalculator({ storage: {} });
       opened.tapShortcutsToggle();
-      closed.type("2", key);
       opened.type("2", key);
-      assert.equal(opened.display(), closed.display(), `display com o atalho ${key}`);
-      assert.equal(opened.memoryValue(), closed.memoryValue(), `memória com o atalho ${key}`);
+      assert.equal(opened.display(), displayFechada, `display com o atalho ${key}`);
+      assert.equal(opened.memoryValue(), memoriaFechada, `memória com o atalho ${key}`);
     }
   });
 });
@@ -5923,7 +5929,7 @@ describe("CALC-9: critérios de aceite do aproveitamento da tela desktop", () =>
   const BLOCO_768 = TEMA.split("@media (min-width: 768px)")[1].split("@media (min-width: 1024px)")[0];
   const BLOCO_1024 = TEMA.split("@media (min-width: 1024px)")[1].split("@media (max-width: 767px)")[0];
   const HISTORICO_768 = HISTORICO.split("@media (min-width: 768px)")[1].split("@media (min-width: 1024px)")[0];
-  const HISTORICO_1024 = HISTORICO.split("@media (min-width: 1024px)")[1].split("@media (max-width: 767px)")[0];
+  const HISTORICO_1024 = HISTORICO.slice(HISTORICO.indexOf("@media (min-width: 1024px)")).split("@media (max-width: 767px)")[0];
 
   test("o teto do painel é fixo em 1200px, sem max(1200px, 60vw) da CALC-9 (ficha CALC-20)", () => {
     assert.match(BLOCO_768, /\.layout\s*\{[^}]*max-width:\s*1200px;[^}]*\}/);
@@ -5954,7 +5960,7 @@ describe("CALC-9: critérios de aceite do aproveitamento da tela desktop", () =>
 
 describe("CALC-20: painel único com duas colunas, altura guiada pela calculadora", () => {
   const HISTORICO = CSS_FILES[3];
-  const HISTORICO_1024 = HISTORICO.split("@media (min-width: 1024px)")[1].split("@media (max-width: 767px)")[0];
+  const HISTORICO_1024 = HISTORICO.slice(HISTORICO.indexOf("@media (min-width: 1024px)")).split("@media (max-width: 767px)")[0];
 
   test("a coluna do histórico fica fora do cálculo de altura da linha (contain: size), e a altura do painel vem da calculadora", () => {
     assert.match(HISTORICO_1024, /\.history\s*\{[^}]*contain:\s*size;[^}]*\}/);
@@ -5966,8 +5972,8 @@ describe("CALC-20: painel único com duas colunas, altura guiada pela calculador
   });
 
   test("a regra de 1024px da lista vem depois da base: a mesma especificidade faria a base (26rem) vencer", () => {
-    const base = HISTORICO.indexOf(".history-list {");
-    const desktop = HISTORICO.indexOf("  .history-list {\n    flex: 1 1 auto;");
+    const base = HISTORICO.search(/^\.history-list \{/m);
+    const desktop = HISTORICO.search(/^ {2}\.history-list \{\r?\n {4}flex: 1 1 auto;/m);
     assert.ok(base >= 0 && desktop > base, "a regra de desktop da lista precisa vir depois da base");
   });
 
