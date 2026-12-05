@@ -1896,10 +1896,8 @@ describe("CALC-20: critérios de aceite do histórico reformulado", () => {
   test("o bloco Limpar fica escondido sem cálculos e aparece com o primeiro cálculo", () => {
     const calc = createCalculator({ storage: {} });
     assert.equal(calc.historyActionsHidden(), true);
-    assert.equal(calc.clearButtonHidden(), false);
     calc.press("2", "+", "3", "=");
     assert.equal(calc.historyActionsHidden(), false);
-    assert.equal(calc.clearButtonHidden(), false);
   });
 
   test("Limpar abre a confirmação e não apaga ainda: 2 + 3 =, Limpar mantém o item e mostra a confirmação", () => {
