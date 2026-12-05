@@ -5094,6 +5094,10 @@ const LINHAS_VISUAIS = [
   [")", "Ans"],
 ];
 
+// Foco do documento mínimo (activeElement). Como no navegador, mover um nó com o foco (appendChild) tira o foco dele.
+// Zerado por montarCalculadoraNaLargura, que monta uma calculadora nova.
+const focoDoDocumento = { ativo: null };
+
 // Nó mínimo do DOM: filhos, pai, data-*, estilo, classList, ouvintes de clique com propagação (como no navegador).
 function criarBotaoOuContainer(tagName, attributes = {}, textContent = "") {
   const dataset = {};
@@ -5126,9 +5130,15 @@ function criarBotaoOuContainer(tagName, attributes = {}, textContent = "") {
       if (filho.parent) {
         filho.parent.children = filho.parent.children.filter((outro) => outro !== filho);
       }
+      if (focoDoDocumento.ativo === filho) {
+        focoDoDocumento.ativo = null;
+      }
       filho.parent = this;
       this.children.push(filho);
       return filho;
+    },
+    focus() {
+      focoDoDocumento.ativo = this;
     },
     querySelectorAll(seletor) {
       assert.equal(seletor, "button");
@@ -5202,6 +5212,9 @@ function documentoDoPainel(painel) {
   const ouvintes = {};
   return {
     ouvintes,
+    get activeElement() {
+      return focoDoDocumento.ativo;
+    },
     querySelector: (seletor) => (seletor === ".scientific" ? painel.scientific : seletor === ".keypad" ? painel.keypad : null),
     getElementById: (id) => todos().find((botao) => botao.id === id) ?? createElementMock("div"),
     createElement: (tagName) => createElementMock(tagName),
@@ -5243,6 +5256,7 @@ function janelaComLargura(largura) {
 // Monta a calculadora real (start de src/main.js) sobre o DOM mínimo, na largura pedida. A árvore tem o visor antes do painel,
 // como em index.html, para que o Tab possa partir do display.
 function montarCalculadoraNaLargura(largura) {
+  focoDoDocumento.ativo = null;
   const painel = painelDoHtml(HTML_SOURCE);
   const display = criarBotaoOuContainer("output", { id: "display", class: "display" }, "0");
   const raiz = criarBotaoOuContainer("main", { class: "calculator" });
@@ -5383,6 +5397,14 @@ function confereOrdemDaLargura(calc, largura) {
   }
 }
 
+// Próximo botão de um Tab a partir do botão que tem o foco agora.
+function proximoNoTab(calc) {
+  const ordem = ordemDeTab(calc.raiz);
+  const atual = ordem.indexOf(calc.doc.activeElement);
+  assert.notEqual(atual, -1, "o foco não está num botão do Tab");
+  return ordem[atual + 1]?.textContent;
+}
+
 describe("CALC-19: ordem de tabulação do teclado no desktop", () => {
   test("a partir de 768px, Tab a partir do display percorre os 40 botões na ordem derivada das posições: de cima para baixo e, na linha, da esquerda para a direita", () => {
     const calc = montarCalculadoraNaLargura(768);
@@ -5465,6 +5487,19 @@ describe("CALC-19: ordem de tabulação do teclado no desktop", () => {
 
   test("o teclado vira uma grade de 7 colunas só no desktop: 3 colunas científicas e 4 básicas, no mesmo lado dos botões", () => {
     assert.match(CSS_DESKTOP, /\.teclado-unico\s*\{\s*grid-template-columns:\s*repeat\(3,\s*var\(--cell\)\)\s*repeat\(4,\s*var\(--cell\)\);\s*\}/);
+  });
+
+  test("com um botão focado, cruzar 768px nos dois sentidos mantém o foco nele, e o próximo Tab segue a ordem da largura nova", () => {
+    // log fica em .scientific no mobile (o Tab vai para ln) e na linha 2 da grade do desktop (o Tab vai para 7).
+    const calc = montarCalculadoraNaLargura(500);
+    const log = todosOsBotoes(calc).find((botao) => botao.textContent === "log");
+    log.focus();
+    calc.mudarLargura(800);
+    assert.equal(calc.doc.activeElement, log, "foco depois de ir para 800px");
+    assert.equal(proximoNoTab(calc), "7");
+    calc.mudarLargura(500);
+    assert.equal(calc.doc.activeElement, log, "foco depois de voltar para 500px");
+    assert.equal(proximoNoTab(calc), "ln");
   });
 
   test("no desktop, Enter com o foco num dos 20 botões de função age como o clique desse botão, em 500 e 800px (não vira igual)", () => {

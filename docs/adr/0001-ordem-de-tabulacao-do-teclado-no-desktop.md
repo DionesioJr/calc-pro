@@ -19,7 +19,7 @@ Em `src/keypad.js`, `bindDesktopKeypad` observa `(min-width: 768px)`:
 - **Abaixo de 768px:** devolve cada botão ao contêiner de origem, na ordem de `index.html`, e limpa as posições de grade.
 - **Ao cruzar 768px** (nos dois sentidos), a disposição é refeita pelo ouvinte de mudança do `matchMedia`.
 
-Os botões são movidos, não recriados, então os ouvintes e os `data-*` continuam os mesmos. Em `src/main.js`, o clique no teclado ignora os botões de função (que já têm ouvinte próprio), para que cada um aconteça uma vez só.
+Os botões são movidos, não recriados, então os ouvintes e os `data-*` continuam os mesmos. Mover um botão com o foco tira o foco dele; por isso o botão focado é guardado antes de cada troca e recebe o foco de volta depois, e o próximo Tab segue a ordem da largura nova. Em `src/main.js`, o clique no teclado ignora os botões de função (que já têm ouvinte próprio), para que cada um aconteça uma vez só.
 
 Em `css/teclado.css`, a grade de 7 colunas vale só para `.teclado-unico` no desktop. As funções que saem de `.scientific` recebem as mesmas regras visuais que tinham ali.
 

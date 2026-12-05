@@ -149,8 +149,14 @@ function bindDesktopKeypad(doc, win) {
 
   let desktop = false;
   const apply = (matches) => {
-    if (matches && !desktop) {
-      desktop = true;
+    if (matches === desktop) {
+      return;
+    }
+    // Mover um botão com o foco tira o foco do documento (o navegador o devolve ao body).
+    // Por isso o foco é guardado antes e devolvido ao mesmo botão no fim: o próximo Tab segue a ordem da largura atual.
+    const focado = doc.activeElement;
+    desktop = matches;
+    if (matches) {
       for (const cell of visual) {
         cell.button.style.gridRow = String(cell.row);
         cell.button.style.gridColumn = `${cell.column} / span ${cell.span}`;
@@ -158,8 +164,7 @@ function bindDesktopKeypad(doc, win) {
       }
       keypadElement.classList.add("teclado-unico");
       scientificElement.style.display = "none";
-    } else if (!matches && desktop) {
-      desktop = false;
+    } else {
       for (const cell of visual) {
         cell.button.style.gridRow = "";
         cell.button.style.gridColumn = "";
@@ -173,6 +178,9 @@ function bindDesktopKeypad(doc, win) {
       }
       keypadElement.classList.remove("teclado-unico");
       scientificElement.style.display = "";
+    }
+    if (focado && focado !== doc.body && typeof focado.focus === "function") {
+      focado.focus({ preventScroll: true });
     }
   };
 
