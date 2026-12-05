@@ -658,6 +658,36 @@
   outline-offset: 2px;
 }
 
+/* Desktop (CALC-19): com o JS de keypad.js, os 40 botões ficam no .keypad (classe teclado-unico), numa grade de 7 colunas
+   (3 científicas + 4 básicas), na ordem visual. As funções que saíram de .scientific mantêm as regras visuais dela. */
+@media (min-width: 768px) {
+  .teclado-unico {
+    grid-template-columns: repeat(3, var(--cell)) repeat(4, var(--cell));
+  }
+
+  .teclado-unico > button:where(:not(.btn)) {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 999px;
+    background: #333333;
+    color: #ffffff;
+    font: inherit;
+    font-size: min(1.125rem, calc(var(--cell) * 0.4));
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .teclado-unico > button:where(:not(.btn)):active {
+    filter: brightness(0.8);
+  }
+
+  .teclado-unico > button:where(:not(.btn)):focus-visible {
+    outline: 3px solid #ffffff;
+    outline-offset: 2px;
+  }
+}
+
 /* Mobile (até 767px): painel e atalhos. O painel não encolhe com o visor. */
 @media (max-width: 767px) {
   .panel {

@@ -49,9 +49,9 @@ function carregarScripts(arquivos, nomes) {
   const codigo = arquivos.map((arquivo) => fs.readFileSync(path.join(ROOT, "src", arquivo), "utf8")).join("\n;\n");
   return new Function(`${codigo}\nreturn { ${nomes.join(", ")} };`)();
 }
-const { start, fillKeypadMarkup } = carregarScripts(
+const { start, fillKeypadMarkup, handleButton } = carregarScripts(
   ["calculator.js", "history.js", "keypad.js", "ui.js", "keyboard.js", "main.js"],
-  ["start", "fillKeypadMarkup"],
+  ["start", "fillKeypadMarkup", "handleButton"],
 );
 // HTML final: index.html com a linha de funções e o teclado gerados a partir do registro ACTIONS (CALC-59).
 const HTML_SOURCE = fillKeypadMarkup(fs.readFileSync(path.join(ROOT, "index.html"), "utf8"));
@@ -5439,6 +5439,477 @@ describe("CALC-72: casos de borda de copiar e colar o visor", () => {
     const storage = {};
     createCalculator({ storage }).paste("9");
     assert.equal(PREFERENCES_KEY in storage, false);
+  });
+});
+
+// CALC-19: ordem de tabulação no desktop. A partir de 768px os 40 botões do teclado ficam no .keypad, na ordem visual
+// (de cima para baixo e, na mesma linha, da esquerda para a direita). Abaixo de 768px vale a marcação de index.html.
+// Não há tabindex: o Tab segue a ordem do DOM. Os testes simulam o Tab a partir do display (ordemDeTab) sobre os nós montados a partir do HTML real.
+const LINHAS_VISUAIS = [
+  ["MC", "MR", "M+", "AC", "+/-", "%", "÷"],
+  ["M-", "x²", "log", "7", "8", "9", "×"],
+  ["ln", "sen", "cos", "4", "5", "6", "−"],
+  ["tan", "xʸ", "π", "1", "2", "3", "+"],
+  ["e", "EXP", "1/x", "0", ".", "="],
+  ["x!", "√x", "(", "⌫"],
+  [")", "Ans"],
+];
+
+// Foco do documento mínimo (activeElement). Como no navegador, mover um nó com o foco (appendChild) tira o foco dele.
+// Zerado por montarCalculadoraNaLargura, que monta uma calculadora nova.
+const focoDoDocumento = { ativo: null };
+
+// Nó mínimo do DOM: filhos, pai, data-*, estilo, classList, ouvintes de clique com propagação (como no navegador).
+function criarBotaoOuContainer(tagName, attributes = {}, textContent = "") {
+  const dataset = {};
+  for (const [name, value] of Object.entries(attributes)) {
+    if (name.startsWith("data-")) {
+      dataset[name.slice(5)] = value;
+    }
+  }
+  return {
+    tagName: tagName.toUpperCase(),
+    id: attributes.id ?? "",
+    textContent,
+    dataset,
+    attributes: { ...attributes },
+    style: {},
+    classList: createClassList(),
+    children: [],
+    parent: null,
+    listeners: {},
+    setAttribute(name, value) {
+      this.attributes[name] = String(value);
+    },
+    getAttribute(name) {
+      return name in this.attributes ? this.attributes[name] : null;
+    },
+    addEventListener(type, listener) {
+      (this.listeners[type] ??= []).push(listener);
+    },
+    appendChild(filho) {
+      if (filho.parent) {
+        filho.parent.children = filho.parent.children.filter((outro) => outro !== filho);
+      }
+      if (focoDoDocumento.ativo === filho) {
+        focoDoDocumento.ativo = null;
+      }
+      filho.parent = this;
+      this.children.push(filho);
+      return filho;
+    },
+    focus() {
+      focoDoDocumento.ativo = this;
+    },
+    querySelectorAll(seletor) {
+      assert.equal(seletor, "button");
+      return botoesDescendentes(this);
+    },
+    contains(outro) {
+      for (let no = outro; no; no = no.parent) {
+        if (no === this) {
+          return true;
+        }
+      }
+      return false;
+    },
+    closest(seletor) {
+      let no = this;
+      while (no && no.tagName !== seletor.toUpperCase()) {
+        no = no.parent;
+      }
+      return no ?? null;
+    },
+    click() {
+      const event = { target: this };
+      for (let no = this; no; no = no.parent) {
+        for (const listener of no.listeners.click ?? []) {
+          listener(event);
+        }
+      }
+    },
+  };
+}
+
+// Botões descendentes de um nó, na ordem do documento (a ordem do Tab).
+function botoesDescendentes(no) {
+  return no.children.flatMap((filho) => [...(filho.tagName === "BUTTON" ? [filho] : []), ...botoesDescendentes(filho)]);
+}
+
+function rotulos(botoes) {
+  return botoes.map((botao) => botao.textContent);
+}
+
+// Botões de um trecho de HTML (texto do botão e atributos), como o navegador os lê.
+function botoesDoTrecho(trecho) {
+  return [...trecho.matchAll(/<button([^>]*)>([^<]*)<\/button>/g)].map(([, atributos, texto]) =>
+    criarBotaoOuContainer(
+      "button",
+      Object.fromEntries([...atributos.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, nome, valor]) => [nome, valor])),
+      texto,
+    ),
+  );
+}
+
+// Os dois contêineres do painel de index.html, com os botões na marcação original.
+function painelDoHtml(html) {
+  const painel = html.slice(html.indexOf('<div class="panel">'), html.indexOf('<section class="shortcuts"'));
+  const scientific = criarBotaoOuContainer("div", { class: "scientific" });
+  const keypad = criarBotaoOuContainer("div", { class: "keypad" });
+  const trechoCientifico = painel.slice(painel.indexOf('<div class="scientific">'), painel.indexOf('<div class="keypad">'));
+  const trechoTeclado = painel.slice(painel.indexOf('<div class="keypad">'));
+  for (const botao of botoesDoTrecho(trechoCientifico)) {
+    scientific.appendChild(botao);
+  }
+  for (const botao of botoesDoTrecho(trechoTeclado)) {
+    keypad.appendChild(botao);
+  }
+  return { scientific, keypad };
+}
+
+// Documento mínimo: os dois contêineres, os botões por id (os de função são buscados pelo id) e o restante como elementos vazios.
+function documentoDoPainel(painel) {
+  const todos = () => [...botoesDescendentes(painel.scientific), ...botoesDescendentes(painel.keypad)];
+  const ouvintes = {};
+  return {
+    ouvintes,
+    get activeElement() {
+      return focoDoDocumento.ativo;
+    },
+    querySelector: (seletor) => (seletor === ".scientific" ? painel.scientific : seletor === ".keypad" ? painel.keypad : null),
+    getElementById: (id) => todos().find((botao) => botao.id === id) ?? createElementMock("div"),
+    createElement: (tagName) => createElementMock(tagName),
+    addEventListener(tipo, ouvinte) {
+      (ouvintes[tipo] ??= []).push(ouvinte);
+    },
+  };
+}
+
+// Janela com matchMedia de 768px. mudarLargura dispara o ouvinte de mudança, como o navegador faz ao cruzar o corte.
+function janelaComLargura(largura) {
+  const ouvintes = [];
+  const consulta = {
+    matches: largura >= 768,
+    addEventListener(tipo, ouvinte) {
+      if (tipo === "change") {
+        ouvintes.push(ouvinte);
+      }
+    },
+  };
+  return {
+    win: {
+      matchMedia(midia) {
+        assert.equal(midia, "(min-width: 768px)");
+        return consulta;
+      },
+      addEventListener() {},
+      getSelection: () => ({ toString: () => "" }),
+    },
+    mudarLargura(novaLargura) {
+      consulta.matches = novaLargura >= 768;
+      for (const ouvinte of ouvintes) {
+        ouvinte({ matches: consulta.matches });
+      }
+    },
+  };
+}
+
+// Monta a calculadora real (start de src/main.js) sobre o DOM mínimo, na largura pedida. A árvore tem o visor antes do painel,
+// como em index.html, para que o Tab possa partir do display.
+function montarCalculadoraNaLargura(largura) {
+  focoDoDocumento.ativo = null;
+  const painel = painelDoHtml(HTML_SOURCE);
+  const display = criarBotaoOuContainer("output", { id: "display", class: "display" }, "0");
+  const raiz = criarBotaoOuContainer("main", { class: "calculator" });
+  const area = criarBotaoOuContainer("div", { class: "panel" });
+  raiz.appendChild(display);
+  raiz.appendChild(area);
+  area.appendChild(painel.scientific);
+  area.appendChild(painel.keypad);
+  const janela = janelaComLargura(largura);
+  const doc = documentoDoPainel(painel);
+  const app = start(doc, janela.win, createLocalStorage({}));
+  return { ...painel, display, raiz, ...janela, app, doc };
+}
+
+// Tecla do teclado físico (keydown ou keyup) no documento montado. Devolve o evento, para checar preventDefault.
+function teclaNoDesktop(calc, tipo, tecla, { target = calc.raiz, code = "" } = {}) {
+  const evento = {
+    key: tecla,
+    code,
+    target,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    },
+  };
+  for (const ouvinte of calc.doc.ouvintes[tipo] ?? []) {
+    ouvinte(evento);
+  }
+  return evento;
+}
+
+// Enter com o foco num botão. Se a calculadora não cancela o evento, o navegador aciona o botão focado (clique nativo).
+function enterComFocoNo(calc, botao) {
+  const evento = teclaNoDesktop(calc, "keydown", "Enter", { target: botao });
+  if (!evento.defaultPrevented) {
+    botao.click();
+  }
+  return evento;
+}
+
+// Tab simulado, pelas regras de navegação sequencial do navegador: só entram elementos focáveis (button, ou qualquer nó com
+// tabindex não negativo), que não estejam desabilitados nem escondidos (display none, hidden ou inert, com a subárvore toda).
+// A ordem é a dos tabindex positivos (crescentes) primeiro e, depois, a do documento. Não é um navegador: é a regra dele aplicada à árvore montada.
+function estaEscondido(no) {
+  return no.style.display === "none" || no.getAttribute("hidden") !== null || no.getAttribute("inert") !== null;
+}
+
+function ehFocavel(no) {
+  if (no.getAttribute("disabled") !== null) {
+    return false;
+  }
+  const tabindex = no.getAttribute("tabindex");
+  if (tabindex !== null) {
+    return Number(tabindex) >= 0;
+  }
+  return no.tagName === "BUTTON";
+}
+
+function focaveisNaOrdemDoDocumento(no) {
+  if (estaEscondido(no)) {
+    return [];
+  }
+  const proprio = ehFocavel(no) ? [no] : [];
+  return [...proprio, ...no.children.flatMap(focaveisNaOrdemDoDocumento)];
+}
+
+function ordemDeTab(raiz) {
+  const focaveis = focaveisNaOrdemDoDocumento(raiz);
+  const positivo = (no) => Number(no.getAttribute("tabindex")) > 0;
+  const positivos = focaveis
+    .filter(positivo)
+    .sort((a, b) => Number(a.getAttribute("tabindex")) - Number(b.getAttribute("tabindex")));
+  return [...positivos, ...focaveis.filter((no) => !positivo(no))];
+}
+
+// Rótulos, na ordem em que um Tab sucessivo a partir do display levaria o foco. O display não é focável e vem antes de todos os botões,
+// então o percurso a partir dele é a ordem completa do Tab.
+function percorrerTabAPartirDoDisplay(calc) {
+  return ordemDeTab(calc.raiz).map((no) => no.textContent);
+}
+
+// Clica no botão com o rótulo dado (qualquer um dos dois contêineres) e devolve o texto do visor.
+function clicarNoRotulo(calc, rotulo) {
+  const botao = [...botoesDescendentes(calc.scientific), ...botoesDescendentes(calc.keypad)].find(
+    (candidato) => candidato.textContent === rotulo,
+  );
+  assert.ok(botao, `botão ${rotulo} não encontrado`);
+  botao.click();
+  return calc.app.getState().current;
+}
+
+function sequenciaDe(calc, rotulos) {
+  let texto = "";
+  for (const rotulo of rotulos) {
+    texto = clicarNoRotulo(calc, rotulo);
+  }
+  return texto;
+}
+
+// Os 40 botões do teclado (funções e teclado numérico), na ordem do documento, em qualquer largura.
+function todosOsBotoes(calc) {
+  return [...botoesDescendentes(calc.scientific), ...botoesDescendentes(calc.keypad)];
+}
+
+// Clica em cada um dos 40 botões e confere que o efeito é o da própria ação do botão: o motor (handleButton) aplicado
+// ao data-* dele, a partir do estado antes do clique. Antes de cada clique o visor vira "2", para que uma ação aplicada
+// duas vezes apareça (x² de 2 dá 4, não 16). Se o clique não acionar a ação do botão, ou acionar duas vezes, o teste falha.
+function confereCadaBotao(calc) {
+  const botoes = todosOsBotoes(calc);
+  assert.equal(botoes.length, 40);
+  for (const botao of botoes) {
+    sequenciaDe(calc, ["AC", "2"]);
+    const { state: esperado } = handleButton(calc.app.getState(), botao.dataset);
+    botao.click();
+    const depois = calc.app.getState();
+    assert.deepEqual(
+      { current: depois.current, memory: depois.memory, angleUnit: depois.angleUnit },
+      { current: esperado.current, memory: esperado.memory, angleUnit: esperado.angleUnit },
+      `botão ${botao.textContent}`,
+    );
+  }
+}
+
+// A ordem do DOM confere com a largura: visual (com o .keypad reunido) a partir de 768px, e a de index.html abaixo.
+function confereOrdemDaLargura(calc, largura) {
+  const original = painelDoHtml(HTML_SOURCE);
+  if (largura >= 768) {
+    assert.deepEqual(percorrerTabAPartirDoDisplay(calc), LINHAS_VISUAIS.flat(), `largura ${largura}`);
+  } else {
+    assert.deepEqual(
+      percorrerTabAPartirDoDisplay(calc),
+      [...rotulos(botoesDescendentes(original.scientific)), ...rotulos(botoesDescendentes(original.keypad))],
+      `largura ${largura}`,
+    );
+  }
+}
+
+// Próximo botão de um Tab a partir do botão que tem o foco agora.
+function proximoNoTab(calc) {
+  const ordem = ordemDeTab(calc.raiz);
+  const atual = ordem.indexOf(calc.doc.activeElement);
+  assert.notEqual(atual, -1, "o foco não está num botão do Tab");
+  return ordem[atual + 1]?.textContent;
+}
+
+describe("CALC-19: ordem de tabulação do teclado no desktop", () => {
+  test("a partir de 768px, Tab a partir do display percorre os 40 botões na ordem derivada das posições: de cima para baixo e, na linha, da esquerda para a direita", () => {
+    const calc = montarCalculadoraNaLargura(768);
+    const ordemDoTab = percorrerTabAPartirDoDisplay(calc);
+    const ordemPelaGrade = botoesDescendentes(calc.keypad)
+      .map((botao) => ({
+        rotulo: botao.textContent,
+        linha: Number(botao.style.gridRow),
+        coluna: parseInt(botao.style.gridColumn, 10),
+      }))
+      .sort((a, b) => a.linha - b.linha || a.coluna - b.coluna)
+      .map((item) => item.rotulo);
+    assert.equal(ordemDoTab.length, 40);
+    assert.deepEqual(ordemDoTab, LINHAS_VISUAIS.flat());
+    assert.deepEqual(ordemDoTab, ordemPelaGrade);
+  });
+
+  test("cada botão fica na linha da grade que a tela mostra, e as funções saem de .scientific (que fica escondido)", () => {
+    const calc = montarCalculadoraNaLargura(1200);
+    for (const botao of botoesDescendentes(calc.keypad)) {
+      const linha = LINHAS_VISUAIS.findIndex((linhaVisual) => linhaVisual.includes(botao.textContent)) + 1;
+      assert.equal(Number(botao.style.gridRow), linha, botao.textContent);
+    }
+    assert.equal(calc.keypad.classList.contains("teclado-unico"), true);
+    assert.equal(calc.scientific.children.length, 0);
+    assert.equal(calc.scientific.style.display, "none");
+  });
+
+  test("abaixo de 768px a ordem do DOM é a de index.html: funções em .scientific, teclado em .keypad, sem posição de grade", () => {
+    const calc = montarCalculadoraNaLargura(767);
+    const original = painelDoHtml(HTML_SOURCE);
+    assert.deepEqual(rotulos(botoesDescendentes(calc.scientific)), rotulos(botoesDescendentes(original.scientific)));
+    assert.deepEqual(rotulos(botoesDescendentes(calc.keypad)), rotulos(botoesDescendentes(original.keypad)));
+    for (const botao of [...botoesDescendentes(calc.scientific), ...botoesDescendentes(calc.keypad)]) {
+      assert.equal(botao.style.gridRow, undefined, botao.textContent);
+      assert.equal(botao.style.gridColumn, undefined, botao.textContent);
+    }
+    assert.equal(calc.keypad.classList.contains("teclado-unico"), false);
+    assert.ok(!calc.scientific.style.display);
+  });
+
+  test("ao cruzar 768px nos dois sentidos, a ordem do DOM acompanha a largura atual e volta à de index.html ao sair do desktop", () => {
+    const calc = montarCalculadoraNaLargura(500);
+    const original = painelDoHtml(HTML_SOURCE);
+    calc.mudarLargura(800);
+    assert.deepEqual(rotulos(botoesDescendentes(calc.keypad)), LINHAS_VISUAIS.flat());
+    calc.mudarLargura(700);
+    assert.deepEqual(rotulos(botoesDescendentes(calc.scientific)), rotulos(botoesDescendentes(original.scientific)));
+    assert.deepEqual(rotulos(botoesDescendentes(calc.keypad)), rotulos(botoesDescendentes(original.keypad)));
+    calc.mudarLargura(1024);
+    assert.deepEqual(rotulos(botoesDescendentes(calc.keypad)), LINHAS_VISUAIS.flat());
+  });
+
+  test("ao cruzar 768px nos dois sentidos, cada um dos 40 botões aciona a sua própria ação, com a ordem do Tab da largura atual", () => {
+    const calc = montarCalculadoraNaLargura(500);
+    // Sobe e desce o corte várias vezes: 500 → 800 → 700 → 1024 → 767 → 768 → 600.
+    for (const largura of [500, 800, 700, 1024, 767, 768, 600]) {
+      calc.mudarLargura(largura);
+      confereOrdemDaLargura(calc, largura);
+      confereCadaBotao(calc);
+    }
+  });
+
+  test("nenhum botão do teclado usa tabindex positivo: no código-fonte e em cada um dos 40 botões montados, no desktop e no mobile", () => {
+    const fontes = [
+      HTML_SOURCE,
+      fs.readFileSync(path.join(ROOT, "src", "keypad.js"), "utf8"),
+      fs.readFileSync(path.join(ROOT, "src", "main.js"), "utf8"),
+    ].join("\n");
+    assert.doesNotMatch(fontes, /tabindex=["']?[1-9]/i);
+    assert.doesNotMatch(fontes, /tabIndex\s*=\s*[1-9]/);
+    for (const largura of [500, 800]) {
+      const calc = montarCalculadoraNaLargura(largura);
+      for (const botao of todosOsBotoes(calc)) {
+        const tabindex = botao.getAttribute("tabindex");
+        assert.ok(tabindex === null || Number(tabindex) <= 0, `botão ${botao.textContent} na largura ${largura}`);
+      }
+    }
+  });
+
+  test("o teclado vira uma grade de 7 colunas só no desktop: 3 colunas científicas e 4 básicas, no mesmo lado dos botões", () => {
+    assert.match(CSS_DESKTOP, /\.teclado-unico\s*\{\s*grid-template-columns:\s*repeat\(3,\s*var\(--cell\)\)\s*repeat\(4,\s*var\(--cell\)\);\s*\}/);
+  });
+
+  test("com um botão focado, cruzar 768px nos dois sentidos mantém o foco nele, e o próximo Tab segue a ordem da largura nova", () => {
+    // log fica em .scientific no mobile (o Tab vai para ln) e na linha 2 da grade do desktop (o Tab vai para 7).
+    const calc = montarCalculadoraNaLargura(500);
+    const log = todosOsBotoes(calc).find((botao) => botao.textContent === "log");
+    log.focus();
+    calc.mudarLargura(800);
+    assert.equal(calc.doc.activeElement, log, "foco depois de ir para 800px");
+    assert.equal(proximoNoTab(calc), "7");
+    calc.mudarLargura(500);
+    assert.equal(calc.doc.activeElement, log, "foco depois de voltar para 500px");
+    assert.equal(proximoNoTab(calc), "ln");
+  });
+
+  test("no desktop, Enter com o foco num dos 20 botões de função age como o clique desse botão, em 500 e 800px (não vira igual)", () => {
+    for (const largura of [500, 800]) {
+      const calc = montarCalculadoraNaLargura(largura);
+      const funcoes = todosOsBotoes(calc).filter((botao) => botao.id !== "");
+      assert.equal(funcoes.length, 20);
+      for (const botao of funcoes) {
+        sequenciaDe(calc, ["AC", "2", "+", "3"]);
+        const { state: esperado } = handleButton(calc.app.getState(), botao.dataset);
+        const evento = enterComFocoNo(calc, botao);
+        assert.equal(evento.defaultPrevented, false, `Enter em ${botao.textContent} na largura ${largura}`);
+        const depois = calc.app.getState();
+        assert.deepEqual(
+          { current: depois.current, memory: depois.memory, angleUnit: depois.angleUnit },
+          { current: esperado.current, memory: esperado.memory, angleUnit: esperado.angleUnit },
+          `botão ${botao.textContent} na largura ${largura}`,
+        );
+      }
+    }
+  });
+
+  test("no desktop, Enter com o foco num botão do teclado numérico continua sendo igual: 2 + 3, Enter com foco no 7 resulta em 5", () => {
+    for (const largura of [500, 800]) {
+      const calc = montarCalculadoraNaLargura(largura);
+      sequenciaDe(calc, ["AC", "2", "+", "3"]);
+      const evento = enterComFocoNo(calc, todosOsBotoes(calc).find((botao) => botao.textContent === "7"));
+      assert.equal(evento.defaultPrevented, true, `largura ${largura}`);
+      assert.equal(calc.app.getState().current, "5", `largura ${largura}`);
+    }
+  });
+
+  test("no desktop, a tecla física realça só o botão que tem a tecla: m realça M+, e nenhum botão de função sem tecla", () => {
+    const calc = montarCalculadoraNaLargura(800);
+    teclaNoDesktop(calc, "keydown", "m", { code: "KeyM" });
+    const realcados = todosOsBotoes(calc)
+      .filter((botao) => botao.classList.contains("is-pressed"))
+      .map((botao) => botao.textContent);
+    assert.deepEqual(realcados, ["M+"]);
+    teclaNoDesktop(calc, "keyup", "m", { code: "KeyM" });
+    assert.equal(todosOsBotoes(calc).some((botao) => botao.classList.contains("is-pressed")), false);
+  });
+
+  test("o ADR da abordagem existe e registra a decisão, as alternativas e o motivo", () => {
+    const adr = fs.readFileSync(path.join(ROOT, "docs", "adr", "0001-ordem-de-tabulacao-do-teclado-no-desktop.md"), "utf8");
+    assert.match(adr, /CALC-19/);
+    assert.match(adr, /## Decisão/);
+    assert.match(adr, /## Alternativas/);
+    assert.match(adr, /## Motivo/);
   });
 });
 
