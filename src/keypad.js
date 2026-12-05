@@ -1,11 +1,12 @@
 // Teclado da calculadora (CALC-59): gera a linha de funções (.scientific) e o teclado numérico (.keypad) a partir do registro ACTIONS (calculator.js).
-// Este módulo decide só a ordem na tela (que é a ordem de tabulação), a classe CSS e o aria-label de cada botão.
+// Este módulo decide a ordem do DOM, a classe CSS e o aria-label de cada botão. A ordem do DOM é a da tela só no mobile.
+// No desktop (768px ou mais) o CSS posiciona as teclas numa grade (css/teclado.css), e a ordem de tabulação segue o DOM, não a tela (docs/adr/0001-teclado-desktop-por-grade-css.md).
 // Tipo, rótulo, id (buttonId) e data-value/data-action vêm do registro, então o símbolo do botão não é repetido aqui.
 // Script clássico, carregado depois de calculator.js (usa ACTIONS, ACTION_BY_ID e datasetOf de lá). Sem import/export.
 
 const DIGIT_CLASS = "btn btn-digit";
 
-// Linha de funções, na ordem da tela. aria-label é o nome completo para leitor de tela; sem ele, o rótulo visível serve.
+// Linha de funções, na ordem do DOM (que é a ordem da tela no mobile). aria-label é o nome completo para leitor de tela; sem ele, o rótulo visível serve.
 const FUNCTION_ROW = [
   { id: "memory-clear", className: "memory-clear", ariaLabel: "Limpar memória (MC)" },
   { id: "memory-recall", className: "memory-recall", ariaLabel: "Recuperar memória (MR)" },
