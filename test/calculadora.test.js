@@ -1965,10 +1965,12 @@ describe("CALC-20: estilo e estrutura do histórico reformulado", () => {
   });
 
   test("entre 768px e 1023px a calculadora tem 360px e o histórico a mesma largura máxima, alinhados ao topo", () => {
-    const desktop = CSS_DESKTOP;
-    assert.match(desktop, /\.calculator\s*\{[^}]*width:\s*360px;[^}]*\}/);
-    assert.match(desktop, /\.history\s*\{[^}]*width:\s*min\(360px,\s*100%\);[^}]*\}/);
-    assert.match(desktop, /\.layout\s*\{[^}]*align-items:\s*start;[^}]*\}/);
+    // Só o bloco de 768px: as regras de 1024px (histórico com width auto) não contam para esta faixa.
+    const TEMA_768 = CSS_FILES[0].split(DESKTOP_MEDIA)[1].split("@media (min-width: 1024px)")[0];
+    const HISTORICO_768 = CSS_FILES[3].split(DESKTOP_MEDIA)[1].split("@media (min-width: 1024px)")[0];
+    assert.match(TEMA_768, /\.calculator\s*\{[^}]*width:\s*360px;[^}]*\}/);
+    assert.match(HISTORICO_768, /\.history\s*\{[^}]*width:\s*min\(360px,\s*100%\);[^}]*\}/);
+    assert.match(TEMA_768, /\.layout\s*\{[^}]*align-items:\s*start;[^}]*\}/);
   });
 
   test("a lista rola dentro do painel com altura máxima, sem empurrar o layout", () => {
