@@ -135,14 +135,16 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Ações (Limpar histórico) sempre visíveis no fim da coluna (CALC-24): não encolhem, para a rolagem da lista não as mover. */
 .history-actions {
   display: flex;
+  flex: none;
   flex-direction: column;
   align-items: center;
   gap: 0.5rem;
 }
 
-/* Painel de ações (hidden) some quando não há cálculos, inclusive o botão de limpar. */
+/* Quando o atributo hidden está presente, o bloco (ações ou confirmação) some. */
 .history-actions[hidden],
 .history-confirm[hidden] {
   display: none;
