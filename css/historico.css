@@ -9,11 +9,9 @@
   display: none;
 }
 
-/* Desktop: o histórico ocupa a coluna da direita, com a mesma largura da calculadora. */
+/* Desktop: o histórico tem a mesma largura da calculadora. Em uma coluna só (768px a 1023px), fica embaixo dela. */
 @media (min-width: 768px) {
   .history {
-    grid-column: 3;
-    justify-self: start;
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
@@ -23,6 +21,13 @@
     border-radius: 1.5rem;
     background: #000000;
     box-shadow: 0 0 0 1px #333333;
+  }
+}
+
+/* A partir de 1024px: o histórico ocupa a coluna da direita, ao lado da calculadora. */
+@media (min-width: 1024px) {
+  .history {
+    grid-column: 3;
   }
 }
 
@@ -134,6 +139,22 @@
   font: inherit;
   font-size: 0.875rem;
   cursor: pointer;
+}
+
+/* Ícone de lixeira à esquerda do texto, na mesma linha. */
+.history-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* inline-flex vence o [hidden] nativo: sem esta regra o botão ficaria visível com a confirmação aberta. */
+.history-clear[hidden] {
+  display: none;
+}
+
+.history-clear-icon {
+  flex-shrink: 0;
 }
 
 .history-clear:hover,

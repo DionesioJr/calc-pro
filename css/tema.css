@@ -77,18 +77,34 @@ body {
     border-radius: 1.5rem;
   }
 
-  /* Calculadora no centro exato, na coluna do meio; o histórico ocupa a coluna da direita (regra em historico.css). */
+  /* Entre 768px e 1023px: uma coluna só, calculadora em cima e histórico embaixo, centralizados. */
   .layout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
     align-items: start;
+    row-gap: 1.5rem;
+    /* Teto do conjunto: 1200px em telas até 2000px; acima disso, 60% da viewport (ficha CALC-9). */
+    max-width: max(1200px, 60vw);
+  }
+
+  .calculator {
+    width: 360px;
+  }
+}
+
+/* A partir de 1024px: calculadora no centro exato, na coluna do meio; o histórico ocupa a coluna da direita
+ * (posição em historico.css). O conjunto cresce até o teto de max(1200px, 60vw) definido no bloco de 768px. */
+@media (min-width: 1024px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    justify-items: start;
     column-gap: 1.5rem;
   }
 
   /* Destaque sutil do painel contra o fundo cinza, sem alterar a paleta (#333333 já usada nos botões). */
   .calculator {
     grid-column: 2;
-    width: 360px;
     box-shadow: 0 0 0 1px #333333;
   }
 }
@@ -99,6 +115,7 @@ body {
  * a largura (7 colunas, com 6 espaços entre elas) e a altura (5 linhas, com o visor com pelo menos --display-min
  * e a linha de status acima dele). Assim os botões não distorcem, ficam com pelo menos 44px em 360px de largura,
  * e o visor recebe o que sobra.
+ * O título "Calculadora" fica oculto no mobile para não descontar altura do teclado.
  */
 @media (max-width: 767px) {
   body {
@@ -111,14 +128,17 @@ body {
     height: 100dvh;
   }
 
+  .calculator-title {
+    display: none;
+  }
+
   .calculator {
     --display-min: 4.5rem;
     --status-height: 1.5rem;
-    --title-height: 1.5rem;
-    /* Largura: 7 colunas e 6 espaços. Altura: 5 linhas, 4 espaços, visor mínimo, status e título. */
+    /* Largura: 7 colunas e 6 espaços. Altura: 5 linhas, 4 espaços, visor mínimo e linha de status. */
     --cell: min(
       calc((100vw - 2 * var(--pad) - 6 * var(--gap)) / 7),
-      calc((100dvh - 2 * var(--pad) - 4 * var(--gap) - var(--display-min) - var(--status-height) - var(--title-height)) / 5)
+      calc((100dvh - 2 * var(--pad) - 4 * var(--gap) - var(--display-min) - var(--status-height)) / 5)
     );
     position: relative;
     display: flex;

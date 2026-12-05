@@ -173,6 +173,11 @@ function createCalculator({ storage = {} } = {}) {
   const historyPanel = createElementMock("section");
   const historyOpenButton = createElementMock("button");
   const historyCloseButton = createElementMock("button");
+  // Legenda de atalhos (CALC-18): botão do título e wrapper da lista começam recolhidos, como no HTML.
+  const shortcutsToggleElement = createElementMock("button");
+  shortcutsToggleElement.setAttribute("aria-expanded", "false");
+  const shortcutsBodyElement = createElementMock("div");
+  shortcutsBodyElement.hidden = true;
   const calculatorMain = createElementMock("main");
   // MC fica fora do teclado, antes do MR na linha da memória, como em index.html.
   const memoryClearElement = createElementMock("button");
@@ -298,6 +303,8 @@ function createCalculator({ storage = {} } = {}) {
     "history-panel": historyPanel,
     "history-open": historyOpenButton,
     "history-close": historyCloseButton,
+    "shortcuts-toggle": shortcutsToggleElement,
+    "shortcuts-body": shortcutsBodyElement,
     calculator: calculatorMain,
     "memory-clear": memoryClearElement,
     "memory-recall": memoryRecallElement,
@@ -612,6 +619,10 @@ function createCalculator({ storage = {} } = {}) {
     clickClear,
     tapHistoryOpen,
     tapHistoryClose,
+    // Legenda de atalhos (CALC-18): clique no botão do título e estado que a interface mostra.
+    tapShortcutsToggle: () => shortcutsToggleElement.dispatch("click"),
+    shortcutsExpanded: () => shortcutsToggleElement.getAttribute("aria-expanded"),
+    shortcutsBodyHidden: () => shortcutsBodyElement.hidden,
     historyClear,
     panelShown: () => historyPanel.classList.contains("is-open"),
     openButtonExpanded: () => historyOpenButton.getAttribute("aria-expanded"),
@@ -1770,7 +1781,22 @@ describe("CALC-19: estrutura e estilo do histórico", () => {
     assert.match(HTML_SOURCE, /class="history"/);
     assert.match(HTML_SOURCE, /id="history-list"/);
     assert.match(HTML_SOURCE, /Ainda não há cálculos\./);
-    assert.match(HTML_SOURCE, /id="history-clear"[^>]*>Limpar histórico<\/button>/);
+    assert.match(HTML_SOURCE, /id="history-clear"[^>]*>(<svg[^>]*>[\s\S]*?<\/svg>)?Limpar histórico<\/button>/);
+  });
+
+  test("CALC-15: o botão Limpar histórico tem ícone de lixeira decorativo, antes do texto e sem aria-label", () => {
+    const m = HTML_SOURCE.match(/<button[^>]*id="history-clear"[^>]*>([\s\S]*?)<\/button>/);
+    assert.ok(m);
+    assert.doesNotMatch(m[0], /aria-label/);
+    assert.match(m[1], /^<svg[^>]*aria-hidden="true"[^>]*focusable="false"[^>]*>[\s\S]*<\/svg>Limpar histórico$/);
+    assert.equal(m[1].replace(/<svg[\s\S]*?<\/svg>/, ""), "Limpar histórico");
+  });
+
+  test("CALC-15: .history-clear[hidden] vem depois do inline-flex e vence o display", () => {
+    const flex = CSS_SOURCE.search(/\.history-clear\s*\{[^}]*display:\s*inline-flex/);
+    const hid = CSS_SOURCE.search(/\.history-clear\[hidden\]\s*\{[^}]*display:\s*none/);
+    assert.ok(flex >= 0);
+    assert.ok(hid > flex);
   });
 
   test("o histórico fica escondido no mobile e aparece a partir de 768px, no mesmo corte do projeto", () => {
@@ -1966,15 +1992,14 @@ const MOBILE_CSS = CSS_FILES.map((css) => (css.match(/@media \(max-width: 767px\
 
 // Lado do botão no mobile, como o tema.css calcula em --cell: o menor entre a largura (7 colunas, com 6 espaços)
 // e a altura (5 linhas, com o visor com pelo menos --display-min, a linha de status e o título). Em px, com 1rem = 16px:
-// --pad 14, --gap 4, --display-min 72, --status-height 24, --title-height 24.
+// --pad 14, --gap 4, --display-min 72, --status-height 24. O título "Calculadora" fica oculto no mobile, então não entra.
 function mobileButtonSide(width, height) {
   const pad = 14;
   const gap = 4;
   const displayMin = 72;
   const statusHeight = 24;
-  const titleHeight = 24;
   const byWidth = (width - 2 * pad - 6 * gap) / 7;
-  const byHeight = (height - 2 * pad - 4 * gap - displayMin - statusHeight - titleHeight) / 5;
+  const byHeight = (height - 2 * pad - 4 * gap - displayMin - statusHeight) / 5;
   return Math.min(byWidth, byHeight);
 }
 
@@ -3886,7 +3911,10 @@ describe("CALC-42: critérios de aceite dos atalhos das funções avançadas", (
 
   test("lista de atalhos na tela: section com título e uma tecla (kbd) para cada atalho", () => {
     assert.match(HTML_SOURCE, /<section class="shortcuts" aria-labelledby="shortcuts-title">/);
-    assert.match(HTML_SOURCE, /<h2 id="shortcuts-title" class="shortcuts-title">Atalhos de teclado<\/h2>/);
+    assert.match(
+      HTML_SOURCE,
+      /<h2 id="shortcuts-title" class="shortcuts-title"><button type="button" id="shortcuts-toggle" class="shortcuts-toggle" aria-expanded="false" aria-controls="shortcuts-body">Atalhos de teclado<span class="shortcuts-toggle-icon" aria-hidden="true">▾<\/span><\/button><\/h2>/,
+    );
     assert.ok(HTML_SOURCE.includes("<kbd>(</kbd> <kbd>)</kbd>"));
     for (const key of ["^", "p", "!", "m", "_", "r", "c"]) {
       assert.ok(HTML_SOURCE.includes(`<kbd>${key}</kbd>`), `atalho ${key} na lista`);
@@ -3897,6 +3925,55 @@ describe("CALC-42: critérios de aceite dos atalhos das funções avançadas", (
     assert.match(HTML_SOURCE, /<\/div>\s*<section class="shortcuts"[\s\S]*<\/section>\s*<\/main>/);
     assert.match(CSS_SOURCE, /\.shortcuts\s*\{[^}]*color:\s*#a5a5a5;[^}]*\}/);
     assert.match(MOBILE_CSS, /\.shortcuts\s*\{\s*display:\s*none;\s*\}/);
+  });
+});
+
+// CALC-18: a legenda de atalhos começa recolhida no desktop e abre e fecha pelo botão do título.
+describe("CALC-18: legenda de atalhos recolhível", () => {
+  // As nove teclas da legenda (parênteses contam como uma).
+  const SHORTCUT_KEYS = ["(", "^", "p", "!", "m", "_", "r", "c", "E"];
+
+  test("começa recolhida: botão com aria-expanded=\"false\" e corpo da lista com hidden", () => {
+    const calc = createCalculator({ storage: {} });
+    assert.equal(calc.shortcutsExpanded(), "false");
+    assert.equal(calc.shortcutsBodyHidden(), true);
+    assert.match(HTML_SOURCE, /<div id="shortcuts-body" class="shortcuts-body" hidden>/);
+  });
+
+  test("clique no botão abre a lista e um segundo clique fecha, com aria-expanded acompanhando", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.tapShortcutsToggle();
+    assert.equal(calc.shortcutsExpanded(), "true");
+    assert.equal(calc.shortcutsBodyHidden(), false);
+    calc.tapShortcutsToggle();
+    assert.equal(calc.shortcutsExpanded(), "false");
+    assert.equal(calc.shortcutsBodyHidden(), true);
+  });
+
+  test("[hidden] vence o display da lista: a regra .shortcuts-body[hidden] fica no CSS", () => {
+    assert.match(CSS_SOURCE, /\.shortcuts-body\[hidden\]\s*\{\s*display:\s*none;\s*\}/);
+  });
+
+  test("o botão tem foco visível e o ícone ▾ fica fora do nome acessível (aria-hidden)", () => {
+    assert.match(CSS_SOURCE, /\.shortcuts-toggle:focus-visible\s*\{[^}]*outline:/);
+    assert.match(HTML_SOURCE, /<span class="shortcuts-toggle-icon" aria-hidden="true">▾<\/span>/);
+  });
+
+  test("tamanho de 13px nos nomes e descrições e cor #a5a5a5 sobre o fundo preto não mudaram", () => {
+    assert.match(CSS_SOURCE, /\.shortcuts-list\s*\{[^}]*font-size:\s*0\.8125rem;[^}]*\}/);
+    assert.match(CSS_SOURCE, /\.shortcuts\s*\{[^}]*color:\s*#a5a5a5;[^}]*\}/);
+  });
+
+  test("cada um dos nove atalhos dá o mesmo resultado com a legenda aberta ou fechada", () => {
+    for (const key of SHORTCUT_KEYS) {
+      const closed = createCalculator({ storage: {} });
+      const opened = createCalculator({ storage: {} });
+      opened.tapShortcutsToggle();
+      closed.type("2", key);
+      opened.type("2", key);
+      assert.equal(opened.display(), closed.display(), `display com o atalho ${key}`);
+      assert.equal(opened.memoryValue(), closed.memoryValue(), `memória com o atalho ${key}`);
+    }
   });
 });
 
@@ -5064,5 +5141,34 @@ describe("CALC-72: casos de borda de copiar e colar o visor", () => {
     const storage = {};
     createCalculator({ storage }).paste("9");
     assert.equal(PREFERENCES_KEY in storage, false);
+  });
+});
+
+describe("CALC-9: critérios de aceite do aproveitamento da tela desktop", () => {
+  // Blocos de tema.css: 768px a 1023px (uma coluna, com teto max(1200px, 60vw)) e a partir de 1024px (três colunas).
+  const TEMA = CSS_FILES[0];
+  const HISTORICO = CSS_FILES[3];
+  const BLOCO_768 = TEMA.split("@media (min-width: 768px)")[1].split("@media (min-width: 1024px)")[0];
+  const BLOCO_1024 = TEMA.split("@media (min-width: 1024px)")[1].split("@media (max-width: 767px)")[0];
+  const HISTORICO_768 = HISTORICO.split("@media (min-width: 768px)")[1].split("@media (min-width: 1024px)")[0];
+
+  test("a partir de 1440px o conjunto tem max-width de max(1200px, 60vw): 1200px até 2000px e 60% da viewport acima disso", () => {
+    assert.match(BLOCO_768, /\.layout\s*\{[^}]*max-width:\s*max\(1200px,\s*60vw\);[^}]*\}/);
+  });
+
+  test("entre 768px e 1023px o conjunto fica em uma coluna só: calculadora em cima e histórico embaixo", () => {
+    assert.match(BLOCO_768, /\.layout\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);[^}]*\}/);
+    assert.doesNotMatch(BLOCO_768, /minmax\(0,\s*1fr\)\s*auto/);
+    assert.doesNotMatch(HISTORICO_768, /grid-column/);
+  });
+
+  test("a partir de 1024px volta para três colunas: calculadora no meio e histórico na direita", () => {
+    assert.match(BLOCO_1024, /\.layout\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*auto\s*minmax\(0,\s*1fr\);[^}]*\}/);
+    assert.match(BLOCO_1024, /\.calculator\s*\{[^}]*grid-column:\s*2;[^}]*\}/);
+    assert.match(HISTORICO.split("@media (min-width: 1024px)")[1], /\.history\s*\{[^}]*grid-column:\s*3;[^}]*\}/);
+  });
+
+  test("abaixo de 768px (mobile) o teto de max(1200px, 60vw) não se aplica: o .layout do mobile não tem max-width", () => {
+    assert.doesNotMatch(MOBILE_CSS, /max-width:\s*max\(1200px/);
   });
 });

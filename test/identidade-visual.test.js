@@ -33,9 +33,11 @@ describe("CALC-10: título da calculadora", () => {
     assert.doesNotMatch(TEMA_CSS, /\.calculator-title\s*\{[^}]*(clip|position:\s*absolute)[^}]*\}/);
   });
 
-  test("no mobile, a altura do título é descontada do --cell, para o teclado continuar cabendo na tela", () => {
-    assert.match(TEMA_CSS, /--title-height:\s*1\.5rem;/);
-    assert.match(TEMA_CSS, /var\(--status-height\)\s*-\s*var\(--title-height\)\)\s*\/\s*5\)/);
+  test("no mobile, o título fica oculto e não entra no cálculo de --cell, para os botões não mudarem de tamanho", () => {
+    const mobile = TEMA_CSS.match(/@media \(max-width: 767px\) \{[\s\S]*$/)[0];
+    assert.match(mobile, /\.calculator-title\s*\{\s*display:\s*none;\s*\}/);
+    assert.doesNotMatch(TEMA_CSS, /--title-height/);
+    assert.match(TEMA_CSS, /var\(--display-min\)\s*-\s*var\(--status-height\)\)\s*\/\s*5\)/);
   });
 });
 

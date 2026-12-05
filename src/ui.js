@@ -1,6 +1,6 @@
 "use strict";
 
-// Interface: desenha o visor e os indicadores a partir do estado, e controla o painel do histórico no mobile.
+// Interface: desenha o visor e os indicadores a partir do estado, controla o painel do histórico no mobile e a legenda de atalhos no desktop.
 // Tamanho do display pelo número de caracteres exibidos (sinal e ponto contam).
 const DISPLAY_SIZES = [
   { maxLength: 6, className: "display-64" },
@@ -16,6 +16,10 @@ let calculatorElement = null;
 let historyOpen = null;
 let historyPanel = null;
 let historyClose = null;
+// Legenda de atalhos (CALC-18): começa recolhida; o botão do título mostra e esconde a lista.
+let shortcutsToggle = null;
+let shortcutsBody = null;
+let shortcutsOpen = false;
 let memoryIndicator = null;
 let parenIndicator = null;
 let parenSymbols = null;
@@ -39,6 +43,8 @@ function bindUi(doc, win) {
   historyOpen = doc.getElementById("history-open");
   historyPanel = doc.getElementById("history-panel");
   historyClose = doc.getElementById("history-close");
+  shortcutsToggle = doc.getElementById("shortcuts-toggle");
+  shortcutsBody = doc.getElementById("shortcuts-body");
   memoryIndicator = doc.getElementById("memory-indicator");
   parenIndicator = doc.getElementById("paren-indicator");
   parenSymbols = doc.getElementById("paren-symbols");
@@ -70,6 +76,12 @@ function bindUi(doc, win) {
   if (historyClose) {
     historyClose.addEventListener("click", hideHistoryPanel);
   }
+
+  // Legenda de atalhos: começa recolhida, como no HTML, e o botão alterna entre aberta e fechada (clique, Enter ou Espaço).
+  if (shortcutsToggle) {
+    shortcutsToggle.addEventListener("click", () => setShortcutsOpen(!shortcutsOpen));
+  }
+  setShortcutsOpen(false);
 
   // Ao passar para o desktop, o histórico volta a ser coluna ao lado: se o painel estava aberto, fecha para
   // não deixar a calculadora inerte.
@@ -162,6 +174,17 @@ function showHistoryPanel() {
   }
   if (historyClose) {
     historyClose.focus();
+  }
+}
+
+// Legenda de atalhos: aria-expanded e hidden andam juntos, para o leitor de tela e a árvore de acessibilidade verem o mesmo estado.
+function setShortcutsOpen(open) {
+  shortcutsOpen = open;
+  if (shortcutsToggle) {
+    shortcutsToggle.setAttribute("aria-expanded", String(open));
+  }
+  if (shortcutsBody) {
+    shortcutsBody.hidden = !open;
   }
 }
 
