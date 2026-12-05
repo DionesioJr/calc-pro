@@ -3,7 +3,7 @@
 // Testes da entrada de dígitos e ponto decimal (CALC-4), da lógica de operações (CALC-5),
 // de AC/+/-/% (CALC-6), do teclado físico (CALC-8), de erro, limite de dígitos,
 // arredondamento e tamanho da fonte (CALC-7), do feedback visual dos botões (CALC-9),
-// do limite de 2^53 para resultados (CALC-16), do histórico de cálculos no localStorage (CALC-19),
+// do limite de 2^53 para resultados e do layout desktop do teclado em grade de 7 colunas (CALC-16), do histórico de cálculos no localStorage (CALC-19),
 // do painel de histórico reformulado (CALC-20: itens tocáveis, confirmação ao limpar),
 // e do layout mobile com o painel do histórico em tela cheia (CALC-21),
 // e do botão M+ com o indicador de memória (CALC-22),
@@ -29,7 +29,8 @@
 // e dos atalhos de teclado das funções avançadas (CALC-42: ^ xʸ, p π, ! x!, r MR, c MC, _ M-, e a lista de atalhos na tela),
 // e do botão ⌫ e da tecla Backspace (CALC-65: apaga o último dígito; Erro, resultado e notação científica não mudam),
 // e da memória e da unidade DEG/RAD guardadas entre sessões, com armazenamento indisponível tratado sem erro (CALC-73),
-// e da cópia e colagem do visor (CALC-72: Ctrl+C copia o visor, Ctrl+V cola um número válido e ignora o resto).
+// e da cópia e colagem do visor (CALC-72: Ctrl+C copia o visor, Ctrl+V cola um número válido e ignora o resto),
+// e da linha de expressão acima do visor (CALC-11: a conta em curso, com o mesmo texto do histórico, escondida sem operador).
 // Monta os módulos reais de src/ (start de src/main.js) sobre um DOM mínimo, e aperta
 // os botões pelo mesmo caminho de clique que o navegador usa; o teclado usa o mesmo
 // caminho de keydown.
@@ -48,9 +49,9 @@ function carregarScripts(arquivos, nomes) {
   const codigo = arquivos.map((arquivo) => fs.readFileSync(path.join(ROOT, "src", arquivo), "utf8")).join("\n;\n");
   return new Function(`${codigo}\nreturn { ${nomes.join(", ")} };`)();
 }
-const { start, fillKeypadMarkup } = carregarScripts(
+const { start, fillKeypadMarkup, handleButton } = carregarScripts(
   ["calculator.js", "history.js", "keypad.js", "ui.js", "keyboard.js", "main.js"],
-  ["start", "fillKeypadMarkup"],
+  ["start", "fillKeypadMarkup", "handleButton"],
 );
 // HTML final: index.html com a linha de funções e o teclado gerados a partir do registro ACTIONS (CALC-59).
 const HTML_SOURCE = fillKeypadMarkup(fs.readFileSync(path.join(ROOT, "index.html"), "utf8"));
@@ -62,7 +63,8 @@ const CSS_SOURCE = CSS_FILES.join("\n");
 // Partes antes e depois do corte de 768px, de cada arquivo (cada um tem o seu bloco desktop).
 const DESKTOP_MEDIA = "@media (min-width: 768px)";
 const CSS_BASE = CSS_FILES.map((css) => css.split(DESKTOP_MEDIA)[0]).join("\n");
-const CSS_DESKTOP = CSS_FILES.map((css) => css.split(DESKTOP_MEDIA)[1] ?? "").join("\n");
+// Tudo a partir do primeiro corte de 768px: teclado.css tem dois blocos desktop (CALC-19 e CALC-16), e o segundo não pode ficar de fora.
+const CSS_DESKTOP = CSS_FILES.map((css) => css.split(DESKTOP_MEDIA).slice(1).join(DESKTOP_MEDIA)).join("\n");
 
 // Teclas usadas nos testes, com os mesmos data-* que index.html define para cada botão.
 const KEY_DATASET = {
@@ -98,7 +100,8 @@ function createClassList() {
   };
 }
 
-const DISPLAY_SIZE_CLASSES = ["display-64", "display-48", "display-40"];
+// Classes de tamanho do visor abaixo do padrão de 64px (que não tem classe própria).
+const DISPLAY_SIZE_CLASSES = ["display-48", "display-40"];
 
 // Botão com dataset, classList e atributos (setAttribute/getAttribute), como no navegador.
 function createButton(dataset) {
@@ -160,9 +163,28 @@ function createLocalStorage(storage) {
   };
 }
 
+// Largura do visor simulada (CALC-23): coluna de 320px com 16px de padding (0.5rem de cada lado). Cada caractere
+// ocupa charWidthEm vezes o tamanho da fonte (0.55em é a referência de fonte sem serifa com dígitos). Não é medição
+// de navegador: o tamanho real do texto no Chrome/Edge fica para a verificação visual.
+const VISOR_WIDTH_PX = 320;
+const VISOR_PADDING_PX = 16;
+const CHAR_WIDTH_EM = 0.55;
+
 // storage: objeto que faz o papel do localStorage; passe o mesmo objeto para simular recarregar a página.
-function createCalculator({ storage = {} } = {}) {
-  const display = { textContent: "", classList: createClassList() };
+// charWidthEm: largura de caractere usada na medição simulada do visor (padrão CHAR_WIDTH_EM).
+function createCalculator({ storage = {}, charWidthEm = CHAR_WIDTH_EM } = {}) {
+  const classes = createClassList();
+  const fontSizePx = () => (classes.contains("display-40") ? 40 : classes.contains("display-48") ? 48 : 64);
+  const display = {
+    textContent: "",
+    classList: classes,
+    get clientWidth() {
+      return VISOR_WIDTH_PX;
+    },
+    get scrollWidth() {
+      return display.textContent.length * charWidthEm * fontSizePx() + VISOR_PADDING_PX;
+    },
+  };
   const historyList = createElementMock("ol");
   const historyEmpty = createElementMock("p");
   const historyActions = createElementMock("div");
@@ -173,6 +195,11 @@ function createCalculator({ storage = {} } = {}) {
   const historyPanel = createElementMock("section");
   const historyOpenButton = createElementMock("button");
   const historyCloseButton = createElementMock("button");
+  // Legenda de atalhos (CALC-18): botão do título e wrapper da lista começam recolhidos, como no HTML.
+  const shortcutsToggleElement = createElementMock("button");
+  shortcutsToggleElement.setAttribute("aria-expanded", "false");
+  const shortcutsBodyElement = createElementMock("div");
+  shortcutsBodyElement.hidden = true;
   const calculatorMain = createElementMock("main");
   // MC fica fora do teclado, antes do MR na linha da memória, como em index.html.
   const memoryClearElement = createElementMock("button");
@@ -188,6 +215,9 @@ function createCalculator({ storage = {} } = {}) {
   memorySubtractElement.dataset = { action: "memory-subtract" };
   const memoryIndicatorElement = createElementMock("span");
   memoryIndicatorElement.hidden = true;
+  // Linha de expressão acima do visor (CALC-11) começa escondida, como no HTML.
+  const expressionLineElement = createElementMock("div");
+  expressionLineElement.hidden = true;
   // x² também fica fora do teclado, na linha da memória, como em index.html.
   const squareElement = createElementMock("button");
   squareElement.dataset = { action: "square" };
@@ -298,12 +328,15 @@ function createCalculator({ storage = {} } = {}) {
     "history-panel": historyPanel,
     "history-open": historyOpenButton,
     "history-close": historyCloseButton,
+    "shortcuts-toggle": shortcutsToggleElement,
+    "shortcuts-body": shortcutsBodyElement,
     calculator: calculatorMain,
     "memory-clear": memoryClearElement,
     "memory-recall": memoryRecallElement,
     "memory-add": memoryAddElement,
     "memory-subtract": memorySubtractElement,
     "memory-indicator": memoryIndicatorElement,
+    "live-expression": expressionLineElement,
     "square-button": squareElement,
     "log-button": logElement,
     "ln-button": lnElement,
@@ -498,11 +531,11 @@ function createCalculator({ storage = {} } = {}) {
     return { display: display.textContent, handled: event.defaultPrevented };
   }
 
-  // Classe de tamanho de fonte que o display tem agora (uma só).
+  // Classe de tamanho de fonte que o display tem agora. Sem classe de tamanho, a fonte é o padrão de 64px.
   function fontSizeClass() {
     const active = DISPLAY_SIZE_CLASSES.filter((name) => display.classList.contains(name));
-    assert.equal(active.length, 1, "o display deve ter exatamente uma classe de tamanho");
-    return active[0];
+    assert.ok(active.length <= 1, "o display não pode ter mais de uma classe de tamanho");
+    return active[0] ?? "display-64";
   }
 
   // Dispara um keydown do teclado físico e devolve o evento (para checar preventDefault).
@@ -612,6 +645,10 @@ function createCalculator({ storage = {} } = {}) {
     clickClear,
     tapHistoryOpen,
     tapHistoryClose,
+    // Legenda de atalhos (CALC-18): clique no botão do título e estado que a interface mostra.
+    tapShortcutsToggle: () => shortcutsToggleElement.dispatch("click"),
+    shortcutsExpanded: () => shortcutsToggleElement.getAttribute("aria-expanded"),
+    shortcutsBodyHidden: () => shortcutsBodyElement.hidden,
     historyClear,
     panelShown: () => historyPanel.classList.contains("is-open"),
     openButtonExpanded: () => historyOpenButton.getAttribute("aria-expanded"),
@@ -628,6 +665,8 @@ function createCalculator({ storage = {} } = {}) {
     display: () => display.textContent,
     memoryValue,
     memoryIndicatorHidden: () => memoryIndicatorElement.hidden,
+    // Linha de expressão acima do visor (CALC-11): texto e se está escondida.
+    expressionLine: () => ({ text: expressionLineElement.textContent, hidden: expressionLineElement.hidden }),
     memoryAddFocused: () => memoryAddElement.focused,
     memoryRecallFocused: () => memoryRecallElement.focused,
     memoryClearFocused: () => memoryClearElement.focused,
@@ -666,8 +705,9 @@ describe("CALC-55: ui.js e keyboard.js não fazem conta", () => {
     return ENGINE_NAMES.filter((name) => new RegExp(`\\b${name}\\b`).test(code)).sort();
   }
 
-  test("ui.js usa do motor só o que desenha: ACTIONS, OPEN_PAREN, openDepth e trailingOperator", () => {
-    assert.deepEqual(usedFromEngine(UI_SOURCE), ["ACTIONS", "OPEN_PAREN", "openDepth", "trailingOperator"]);
+  // liveExpression (CALC-11) é o texto da linha de expressão: ui.js só o escreve no elemento, a regra fica no motor.
+  test("ui.js usa do motor só o que desenha: ACTIONS, OPEN_PAREN, liveExpression, openDepth e trailingOperator", () => {
+    assert.deepEqual(usedFromEngine(UI_SOURCE), ["ACTIONS", "OPEN_PAREN", "liveExpression", "openDepth", "trailingOperator"]);
   });
 
   test("keyboard.js usa do motor só o registro de ações e datasetOf", () => {
@@ -1154,56 +1194,44 @@ describe("CALC-7: critérios de aceite de erro, dígitos, arredondamento e fonte
     assert.equal(calc.press("0", ".", "1", "2", "3", "4", "5", "6", "7", "8"), "0.12345678");
   });
 
-  test("fonte de 64px com até 6 caracteres: 12345 e 12345. (6 caracteres) usam display-64", () => {
+  test("fonte de 64px enquanto cabe em uma linha: 12345678 (8 caracteres) usa a fonte padrão, sem classe de tamanho", () => {
     const calc = createCalculator();
-    assert.equal(calc.press("1", "2", "3", "4", "5"), "12345");
-    assert.equal(calc.fontSizeClass(), "display-64");
-    assert.equal(calc.press("."), "12345.");
+    assert.equal(calc.press("1", "2", "3", "4", "5", "6", "7", "8"), "12345678");
     assert.equal(calc.fontSizeClass(), "display-64");
   });
 
-  test("o sinal conta no tamanho: -12345 (6 caracteres) usa display-64 e -123456 (7) usa display-48", () => {
+  test("9 caracteres não cabem em 64px: 123456789 usa display-48, que cabe", () => {
     const calc = createCalculator();
-    assert.equal(calc.press("1", "2", "3", "4", "5", "+/-"), "-12345");
-    assert.equal(calc.fontSizeClass(), "display-64");
-    assert.equal(calc.press("6"), "-123456");
+    assert.equal(calc.press("1", "2", "3", "4", "5", "6", "7", "8", "9"), "123456789");
     assert.equal(calc.fontSizeClass(), "display-48");
   });
 
-  test("Erro usa a fonte de 64px (5 caracteres)", () => {
+  test("o sinal e o ponto contam como caracteres: -1234567 (8) fica em 64px e -12345678 (9) passa para 48px", () => {
+    const calc = createCalculator();
+    assert.equal(calc.press("1", "2", "3", "4", "5", "6", "7", "+/-"), "-1234567");
+    assert.equal(calc.fontSizeClass(), "display-64");
+    assert.equal(calc.press("8"), "-12345678");
+    assert.equal(calc.fontSizeClass(), "display-48");
+  });
+
+  test("Erro cabe em 64px (5 caracteres) e usa a fonte padrão", () => {
     const calc = createCalculator();
     calc.press("5", "÷", "0", "=");
     assert.equal(calc.fontSizeClass(), "display-64");
   });
 
-  test("fonte de 48px com 7 ou 8 caracteres: 1234567 e -1234567 usam display-48", () => {
-    const calc = createCalculator();
-    assert.equal(calc.press("1", "2", "3", "4", "5", "6", "7"), "1234567");
-    assert.equal(calc.fontSizeClass(), "display-48");
-    assert.equal(calc.press("8"), "12345678");
-    assert.equal(calc.fontSizeClass(), "display-48");
-  });
-
-  test("fonte de 40px com 9 caracteres: 123456789 usa display-40", () => {
-    const calc = createCalculator();
+  test("quando nem 40px cabe, a fonte fica em display-40 e o valor completo continua no estado (o CSS corta com reticências)", () => {
+    // Caractere mais largo (0.9em): 9 dígitos não cabem nem em 40px (9 × 0.9 × 40 + 16 = 340 > 320).
+    const calc = createCalculator({ charWidthEm: 0.9 });
     assert.equal(calc.press("1", "2", "3", "4", "5", "6", "7", "8", "9"), "123456789");
     assert.equal(calc.fontSizeClass(), "display-40");
   });
 
-  test("sinal e ponto contam como caracteres: -1234567 (8 caracteres) usa display-48 e 1234567. (8) também", () => {
-    const calc = createCalculator();
-    calc.press("1", "2", "3", "4", "5", "6", "7", "+/-");
-    assert.equal(calc.fontSizeClass(), "display-48");
-    const calc2 = createCalculator();
-    calc2.press("1", "2", "3", "4", "5", "6", "7", ".");
-    assert.equal(calc2.fontSizeClass(), "display-48");
-  });
-
-  test("a fonte volta a diminuir ao apagar: 123456789 com Backspace usa display-48", () => {
+  test("a fonte volta a crescer ao apagar: 123456789 com Backspace fica em 12345678 e usa a fonte padrão de 64px", () => {
     const calc = createCalculator();
     calc.press("1", "2", "3", "4", "5", "6", "7", "8", "9");
     assert.equal(calc.type("Backspace"), "12345678");
-    assert.equal(calc.fontSizeClass(), "display-48");
+    assert.equal(calc.fontSizeClass(), "display-64");
   });
 });
 
@@ -1945,11 +1973,13 @@ describe("CALC-20: estilo e estrutura do histórico reformulado", () => {
     assert.match(HTML_SOURCE, /id="history-list"[^>]*tabindex="0"/);
   });
 
-  test("no desktop o painel tem a mesma largura da calculadora (360px) e fica alinhado ao topo dela", () => {
-    const desktop = CSS_DESKTOP;
-    assert.match(desktop, /\.calculator\s*\{[^}]*width:\s*360px;[^}]*\}/);
-    assert.match(desktop, /\.history\s*\{[^}]*width:\s*min\(360px,\s*100%\);[^}]*\}/);
-    assert.match(desktop, /\.layout\s*\{[^}]*align-items:\s*start;[^}]*\}/);
+  test("entre 768px e 1023px a calculadora tem 360px e o histórico a mesma largura máxima, alinhados ao topo", () => {
+    // Só o bloco de 768px: as regras de 1024px (histórico com width auto) não contam para esta faixa.
+    const TEMA_768 = CSS_FILES[0].split(DESKTOP_MEDIA)[1].split("@media (min-width: 1024px)")[0];
+    const HISTORICO_768 = CSS_FILES[3].split(DESKTOP_MEDIA)[1].split("@media (min-width: 1024px)")[0];
+    assert.match(TEMA_768, /\.calculator\s*\{[^}]*width:\s*360px;[^}]*\}/);
+    assert.match(HISTORICO_768, /\.history\s*\{[^}]*width:\s*min\(360px,\s*100%\);[^}]*\}/);
+    assert.match(TEMA_768, /\.layout\s*\{[^}]*align-items:\s*start;[^}]*\}/);
   });
 
   test("a lista rola dentro do painel: teto de 26rem abaixo de 1024px e, a partir de 1024px, sem teto para caber na calculadora", () => {
@@ -2267,6 +2297,38 @@ describe("CALC-22: estrutura e estilo do M+ e do indicador", () => {
   });
 });
 
+describe("CALC-23: visor com expressão e resultado em destaque", () => {
+  // Regra base do .display (a primeira ocorrência de ".display {" é a do bloco principal, antes do mobile).
+  const DISPLAY_RULE = CSS_SOURCE.match(/\.display\s*\{[^}]*\}/)[0];
+
+  test("o resultado não quebra linha: .display tem white-space: nowrap e não usa overflow-wrap", () => {
+    assert.match(DISPLAY_RULE, /white-space:\s*nowrap;/);
+    assert.doesNotMatch(DISPLAY_RULE, /overflow-wrap/);
+  });
+
+  test("o corte no fim: .display tem overflow: hidden e text-overflow: ellipsis (reticências)", () => {
+    assert.match(DISPLAY_RULE, /overflow:\s*hidden;/);
+    assert.match(DISPLAY_RULE, /text-overflow:\s*ellipsis;/);
+  });
+
+  test("tamanhos: .display-48 e .display-40 existem, e o padrão do .display é 4rem (64px)", () => {
+    assert.match(CSS_SOURCE, /\.display-48\s*\{\s*font-size:\s*3rem;/);
+    assert.match(CSS_SOURCE, /\.display-40\s*\{\s*font-size:\s*2\.5rem;/);
+    assert.match(DISPLAY_RULE, /font-size:\s*4rem;/);
+  });
+
+  test("mobile: o visor é bloco (reticências não funcionam em flex) e não tem display: flex", () => {
+    const mobileDisplay = CSS_SOURCE.match(/@media \(max-width: 767px\) \{\s*\.status \{[^}]*\}\s*\.display \{([^}]*)\}/);
+    assert.ok(mobileDisplay, "o bloco mobile de .display não foi encontrado");
+    assert.doesNotMatch(mobileDisplay[1], /display:\s*flex/);
+  });
+
+  test("'2nd' e 'DEG' continuam no DOM com o mesmo texto de antes", () => {
+    assert.match(HTML_SOURCE, /id="secondary-toggle"[^>]*>2nd<\/button>/);
+    assert.match(HTML_SOURCE, /id="angle-unit"[^>]*>DEG<\/button>/);
+  });
+});
+
 describe("CALC-66: critérios de aceite do indicador M no display", () => {
   test("M aparece após M+ e após M- com valor diferente de zero, e some após MC: 5, M+, 8, M- mostra o M com memória -3; MC esconde", () => {
     const calc = createCalculator({ storage: {} });
@@ -2306,6 +2368,189 @@ describe("CALC-66: critérios de aceite do indicador M no display", () => {
   test("no mobile o indicador aparece: a linha de status não encolhe (flex: none) e nenhuma regra do mobile esconde .status ou .memory-indicator", () => {
     assert.match(MOBILE_CSS, /\.status\s*\{\s*flex:\s*none;\s*min-height:\s*var\(--status-height\);\s*\}/);
     assert.doesNotMatch(MOBILE_CSS, /\.(status|memory-indicator)\s*\{[^}]*display:\s*none/);
+  });
+});
+
+// Valor de uma propriedade no bloco CSS de um seletor (ex.: declaration("\\.history-expression", "color") → "#a5a5a5").
+function declaration(selector, property) {
+  const block = CSS_SOURCE.match(new RegExp(`${selector}\\s*\\{([^}]*)\\}`));
+  assert.ok(block, `${selector} precisa de regra no CSS`);
+  const value = block[1].match(new RegExp(`\\b${property}:\\s*([^;]+);`));
+  assert.ok(value, `${selector} precisa de ${property}`);
+  return value[1].trim();
+}
+
+describe("CALC-11: critérios de aceite da linha de expressão acima do visor", () => {
+  test("1: visor em 0 e nenhuma operação: a tela não mostra linha de expressão", () => {
+    const calc = createCalculator({ storage: {} });
+    assert.equal(calc.display(), "0");
+    assert.equal(calc.expressionLine().hidden, true);
+  });
+
+  test("2: 1, 2, 3 sem operador: o visor mostra 123 e não há linha de expressão", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("1", "2", "3");
+    assert.equal(calc.display(), "123");
+    assert.equal(calc.expressionLine().hidden, true);
+  });
+
+  test("3: 123 + 123 sem igual: a linha mostra 123 + 123 e o visor mostra 123", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("1", "2", "3", "+", "1", "2", "3");
+    assert.equal(calc.display(), "123");
+    assert.deepEqual(calc.expressionLine(), { text: "123 + 123", hidden: false });
+  });
+
+  test("4: 2 + 3 × 4 sem igual: a linha mostra 2 + 3 × 4 e o visor mostra 4", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "3", "×", "4");
+    assert.equal(calc.display(), "4");
+    assert.equal(calc.expressionLine().text, "2 + 3 × 4");
+  });
+
+  test("5: (2 + 3 com o parêntese aberto: a linha mostra (2 + 3", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("(", "2", "+", "3");
+    assert.equal(calc.expressionLine().text, "(2 + 3");
+    assert.equal(calc.expressionLine().hidden, false);
+  });
+
+  test("6: 123 + 123 e igual: visor 246, sem linha acima, e o primeiro item do histórico tem 123 + 123 e 246", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("1", "2", "3", "+", "1", "2", "3", "=");
+    assert.equal(calc.display(), "246");
+    assert.equal(calc.expressionLine().hidden, true);
+    assert.deepEqual(calc.historyItemParts(0), { expression: "123 + 123", result: "246", label: "123 + 123 igual a 246, usar no visor" });
+  });
+
+  test("7: 2 + 9 e raiz quadrada do 9: o visor mostra 3 e a linha mostra 2 +", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "9", "√x");
+    assert.equal(calc.display(), "3");
+    assert.equal(calc.expressionLine().text, "2 +");
+  });
+
+  test("8: depois de igual, digitar 5 mostra 5 e nenhuma linha de expressão", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("1", "2", "3", "+", "1", "2", "3", "=", "5");
+    assert.equal(calc.display(), "5");
+    assert.equal(calc.expressionLine().hidden, true);
+  });
+
+  test("9: a linha de expressão tem a mesma fonte e cor da expressão do histórico", () => {
+    assert.equal(declaration("\\.live-expression", "font-size"), declaration("\\.history-expression", "font-size"));
+    assert.equal(declaration("\\.live-expression", "color"), declaration("\\.history-expression", "color"));
+    assert.equal(declaration("\\.live-expression", "font-variant-numeric"), declaration("\\.history-expression", "font-variant-numeric"));
+  });
+
+  test("10: visor em erro com operação: nenhuma linha de expressão aparece", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("5", "÷", "0", "=");
+    assert.equal(calc.display(), "Erro");
+    assert.equal(calc.expressionLine().hidden, true);
+  });
+
+  test("11: operação em andamento com linha visível, cancelada por AC: sem linha e sem item novo no histórico", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("1", "2", "3", "+", "1", "2", "3", "AC");
+    assert.equal(calc.expressionLine().hidden, true);
+    assert.deepEqual(calc.historyItems(), []);
+  });
+});
+
+describe("CALC-11: casos de borda da linha de expressão", () => {
+  test("um grupo fechado sem operador, como (5), não mostra linha", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("(", "5", ")");
+    assert.equal(calc.display(), "5");
+    assert.equal(calc.expressionLine().hidden, true);
+  });
+
+  test("um grupo fechado com operador mostra a expressão do grupo: (2 + 3) sem igual mostra (2 + 3)", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("(", "2", "+", "3", ")");
+    assert.equal(calc.display(), "5");
+    assert.equal(calc.expressionLine().text, "(2 + 3)");
+  });
+
+  test("depois de operador, o visor com 0 não entra na linha: 2 + mostra 2 +", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+");
+    assert.equal(calc.expressionLine().text, "2 +");
+  });
+
+  test("trocar o operador antes do segundo número troca a linha: 2 + × mostra 2 ×", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "×");
+    assert.equal(calc.expressionLine().text, "2 ×");
+  });
+
+  test("o resultado da função entra na linha quando vira operando: 2 + 9 √ e × mostra 2 + 3 ×, e depois 4 mostra 2 + 3 × 4", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "9", "√x", "×");
+    assert.equal(calc.expressionLine().text, "2 + 3 ×");
+    calc.press("4");
+    assert.equal(calc.display(), "4");
+    assert.equal(calc.expressionLine().text, "2 + 3 × 4");
+  });
+
+  test("dígito 0 depois de √ de 0 entra na linha: 2 + 0 √ e depois 0 mostra 2 + 0", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "0", "√x", "0");
+    assert.equal(calc.expressionLine().text, "2 + 0");
+  });
+
+  test("+/- depois de uma função mantém o número da função fora da linha: 2 + 9 √ +/- mostra 2 +", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "9", "√x", "+/-");
+    assert.equal(calc.display(), "-3");
+    assert.equal(calc.expressionLine().text, "2 +");
+  });
+
+  test("+/- num número digitado mantém o número na linha: 2 + 3 +/- mostra 2 + -3", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "3", "+/-");
+    assert.equal(calc.expressionLine().text, "2 + -3");
+  });
+
+  test("⌫ sem número editável não apaga a marca da função: 2 + 9 √ ⌫ continua mostrando 2 +", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "9", "√x");
+    calc.press("⌫");
+    assert.equal(calc.display(), "3");
+    assert.equal(calc.expressionLine().text, "2 +");
+  });
+
+  test("M+ depois de uma função não mexe na linha: 2 + 9 √ e M+ continua mostrando 2 +", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "9", "√x", "M+");
+    assert.equal(calc.expressionLine().text, "2 +");
+  });
+
+  test("MR como operando aparece na linha: com 5 na memória, 2 + MR mostra 2 + 5", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("5", "M+", "AC", "2", "+", "MR");
+    assert.equal(calc.expressionLine().text, "2 + 5");
+  });
+
+  test("% com soma pendente usa a função: 2 + 10 % mostra 0.2 no visor e 2 + na linha (o 0.2 não entra na linha)", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "1", "0", "%");
+    assert.equal(calc.display(), "0.2");
+    assert.equal(calc.expressionLine().text, "2 +");
+  });
+
+  test("⌫ que zera o número em edição mostra o 0 como operando: 12 + 3 ⌫ mostra 12 + 0", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("1", "2", "+", "3", "⌫");
+    assert.equal(calc.display(), "0");
+    assert.equal(calc.expressionLine().text, "12 + 0");
+  });
+
+  test("a linha de expressão fica fora da região aria-live do visor e antes dele no HTML", () => {
+    assert.match(HTML_SOURCE, /<div id="live-expression" class="live-expression" hidden><\/div>/);
+    assert.ok(HTML_SOURCE.indexOf('id="live-expression"') < HTML_SOURCE.indexOf('id="display"'));
+    assert.doesNotMatch(HTML_SOURCE, /id="live-expression"[^>]*aria-live/);
   });
 });
 
@@ -2912,7 +3157,7 @@ describe("CALC-41: estrutura e foco do botão DEG/RAD", () => {
   test("o botão DEG/RAD fica na linha de status, acima do visor (fora do teclado), como um botão nativo", () => {
     assert.match(
       HTML_SOURCE,
-      /<div class="status">[\s\S]*?<button type="button" id="angle-unit" class="angle-unit" data-action="angle-unit"[^>]*>DEG<\/button>\s*<\/div>\s*<output id="display"/,
+      /<div class="status">[\s\S]*?<button type="button" id="angle-unit" class="angle-unit" data-action="angle-unit"[^>]*>DEG<\/button>\s*<\/div>\s*(?:<div id="live-expression"[^>]*><\/div>\s*)?<output id="display"/,
     );
   });
 
@@ -2987,10 +3232,10 @@ describe("CALC-36: casos de borda do π", () => {
     assert.deepEqual(calc.historyItems(), ["2 + 3.14159265 = 5.14159265"]);
   });
 
-  test("o visor de 10 caracteres usa a fonte de 40px: π usa display-40", () => {
+  test("o visor de 10 caracteres não cabe em 64px e usa a fonte de 48px: π (3.14159265) usa display-48", () => {
     const calc = createCalculator({ storage: {} });
     calc.press("π");
-    assert.equal(calc.fontSizeClass(), "display-40");
+    assert.equal(calc.fontSizeClass(), "display-48");
   });
 
   test("π sozinho não grava no histórico nem mexe na memória: 5 M+, AC, π mantém a memória em 5", () => {
@@ -3092,10 +3337,10 @@ describe("CALC-37: casos de borda do e", () => {
     assert.equal(calc.press("x²"), "7.38905611");
   });
 
-  test("o visor de 10 caracteres usa a fonte de 40px: e usa display-40", () => {
+  test("o visor de 10 caracteres não cabe em 64px e usa a fonte de 48px: e (2.71828183) usa display-48", () => {
     const calc = createCalculator({ storage: {} });
     calc.press("e");
-    assert.equal(calc.fontSizeClass(), "display-40");
+    assert.equal(calc.fontSizeClass(), "display-48");
   });
 
   test("e sozinho não grava no histórico nem mexe na memória: 5 M+, AC, e mantém a memória em 5", () => {
@@ -3238,10 +3483,10 @@ describe("CALC-27: critérios de aceite do √x", () => {
     assert.equal(calc.press("1", "6", "√x"), "4");
   });
 
-  test("√2 mostra 1.41421356 (8 casas, 9 algarismos, dentro do limite) e usa a fonte de 40px", () => {
+  test("√2 mostra 1.41421356 (8 casas, 9 algarismos, dentro do limite) e usa a fonte de 48px (não cabe em 64px)", () => {
     const calc = createCalculator({ storage: {} });
     assert.equal(calc.press("2", "√x"), "1.41421356");
-    assert.equal(calc.fontSizeClass(), "display-40");
+    assert.equal(calc.fontSizeClass(), "display-48");
   });
 
   test("√(-1) mostra Erro: 1, +/-, √x resulta em Erro", () => {
@@ -3481,6 +3726,113 @@ describe("CALC-23: teclado, foco e estrutura do M-", () => {
   test("a grade científica tem 3 colunas do mesmo lado dos botões do teclado, à esquerda dele: .scientific antes de .keypad no DOM", () => {
     assert.match(CSS_SOURCE, /\.scientific\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*var\(--cell\)\);[^}]*\}/);
     assert.match(HTML_SOURCE, /<div class="panel">\s*<div class="scientific">[\s\S]*?<\/div>\s*<div class="keypad">/);
+  });
+});
+
+describe("CALC-16: layout do teclado desktop em grade de 7 colunas", () => {
+  // Posição de cada tecla no desktop: regra `[data-action="x"]` ou `[data-value="x"]` com grid-area (linha / coluna, ou linha / coluna / linha-fim / coluna-fim).
+  const REGRA_DESKTOP = /\[data-(?:action|value)="([^"]+)"\]\s*\{\s*grid-area:\s*([\d\s/]+);/g;
+  const POSICOES = new Map(
+    [...CSS_DESKTOP.matchAll(REGRA_DESKTOP)].map(([, chave, area]) => {
+      const [linha, coluna, linhaFim, colunaFim] = area.split("/").map((n) => Number(n.trim()));
+      return [chave, { linha, coluna, linhaFim: linhaFim ?? linha + 1, colunaFim: colunaFim ?? coluna + 1 }];
+    }),
+  );
+  // Teclas de cada bloco no HTML gerado: científico (de .scientific até .keypad) e numérico (de .keypad até a lista de atalhos).
+  const chavesDoTrecho = (trecho) =>
+    [...trecho.matchAll(/<button [^>]*?data-(?:action|value)="([^"]+)"/g)].map((m) => m[1]);
+  const CIENTIFICO = chavesDoTrecho(
+    HTML_SOURCE.slice(HTML_SOURCE.indexOf('<div class="scientific">'), HTML_SOURCE.indexOf('<div class="keypad">')),
+  );
+  const NUMERICO = chavesDoTrecho(
+    HTML_SOURCE.slice(HTML_SOURCE.indexOf('<div class="keypad">'), HTML_SOURCE.indexOf('</main>')),
+  );
+  const TODAS = [...CIENTIFICO, ...NUMERICO];
+  // Células (linha,coluna) que uma tecla ocupa.
+  function celulas(pos) {
+    const lista = [];
+    for (let linha = pos.linha; linha < pos.linhaFim; linha += 1) {
+      for (let coluna = pos.coluna; coluna < pos.colunaFim; coluna += 1) {
+        lista.push(`${linha},${coluna}`);
+      }
+    }
+    return lista;
+  }
+
+  test("as 40 teclas (20 científicas e 20 numéricas) têm posição, dentro das 7 colunas e sem célula repetida", () => {
+    assert.equal(CIENTIFICO.length, 20);
+    assert.equal(NUMERICO.length, 20);
+    const ocupadas = new Set();
+    for (const chave of TODAS) {
+      const pos = POSICOES.get(chave);
+      assert.ok(pos, `${chave} sem posição no desktop`);
+      assert.ok(pos.coluna >= 1 && pos.colunaFim <= 8, `${chave} fora das 7 colunas`);
+      for (const celula of celulas(pos)) {
+        assert.ok(!ocupadas.has(celula), `${chave} ocupa a célula ${celula}, que já está em uso`);
+        ocupadas.add(celula);
+      }
+    }
+  });
+
+  test("o bloco científico e o numérico terminam na mesma linha (a 7): a última linha tem o mesmo topo e a mesma base", () => {
+    const ultimaLinha = (chaves) => Math.max(...chaves.map((chave) => POSICOES.get(chave).linhaFim - 1));
+    assert.equal(ultimaLinha(CIENTIFICO), 7);
+    assert.equal(ultimaLinha(NUMERICO), 7);
+  });
+
+  test("nenhuma linha do desktop tem uma tecla só: cada uma das 7 linhas tem pelo menos duas", () => {
+    for (let linha = 1; linha <= 7; linha += 1) {
+      const teclas = TODAS.filter((chave) => {
+        const pos = POSICOES.get(chave);
+        return pos.linha <= linha && linha < pos.linhaFim;
+      });
+      assert.ok(teclas.length >= 2, `linha ${linha} tem ${teclas.length} tecla(s)`);
+    }
+  });
+
+  test("( e ) ficam na mesma linha, lado a lado, com ( antes de )", () => {
+    const abre = POSICOES.get("open-paren");
+    const fecha = POSICOES.get("close-paren");
+    assert.equal(fecha.linha, abre.linha);
+    assert.equal(fecha.coluna, abre.coluna + 1);
+  });
+
+  test("MC, MR, M+ e M- ficam na mesma linha, e nenhuma outra tecla ocupa essa linha", () => {
+    const memoria = ["memory-clear", "memory-recall", "memory-add", "memory-subtract"].map((c) => POSICOES.get(c));
+    const linha = memoria[0].linha;
+    assert.ok(memoria.every((pos) => pos.linha === linha && pos.linhaFim === linha + 1));
+    const outras = TODAS.filter((chave) => !chave.startsWith("memory-") && POSICOES.get(chave).linha === linha);
+    assert.deepEqual(outras, []);
+  });
+
+  test("o 0 ocupa duas colunas (4 e 5) na linha 6, e o . fica ao lado dele", () => {
+    const zero = POSICOES.get("0");
+    assert.equal(zero.linha, 6);
+    assert.equal(zero.coluna, 4);
+    assert.equal(zero.colunaFim, 6);
+    assert.equal(POSICOES.get(".").coluna, 6);
+    assert.equal(POSICOES.get(".").linha, 6);
+  });
+
+  test("as regras da grade de 7 colunas estão só no bloco de 768px: o CSS base (mobile) não tem grid-area nem display: contents", () => {
+    assert.doesNotMatch(CSS_BASE, /grid-area|display:\s*contents/);
+    assert.match(CSS_DESKTOP, /\.panel\s*\{[^}]*display:\s*grid;[^}]*repeat\(7,\s*var\(--cell\)\)/);
+    assert.match(CSS_DESKTOP, /\.scientific > button\s*\{\s*padding:\s*0;/);
+  });
+
+  test("o ADR 0001 existe e registra a limitação de tabulação, com o follow-up CALC-19", () => {
+    const adr = path.join(ROOT, "docs", "adr", "0001-teclado-desktop-por-grade-css.md");
+    assert.ok(fs.existsSync(adr), "precisa existir docs/adr/0001-teclado-desktop-por-grade-css.md");
+    const texto = fs.readFileSync(adr, "utf8");
+    assert.match(texto, /tabulação/);
+    assert.match(texto, /segue o DOM/);
+    assert.match(texto, /CALC-19/);
+  });
+
+  test("o topo de src/keypad.js não afirma que a ordem na tela é a de tabulação no desktop, e aponta para o ADR", () => {
+    const topo = fs.readFileSync(path.join(ROOT, "src", "keypad.js"), "utf8").split("\n").slice(0, 4).join("\n");
+    assert.doesNotMatch(topo, /ordem na tela \(que é a ordem de tabulação\)/);
+    assert.match(topo, /docs\/adr\/0001-teclado-desktop-por-grade-css\.md/);
   });
 });
 
@@ -3935,17 +4287,75 @@ describe("CALC-42: critérios de aceite dos atalhos das funções avançadas", (
 
   test("lista de atalhos na tela: section com título e uma tecla (kbd) para cada atalho", () => {
     assert.match(HTML_SOURCE, /<section class="shortcuts" aria-labelledby="shortcuts-title">/);
-    assert.match(HTML_SOURCE, /<h2 id="shortcuts-title" class="shortcuts-title">Atalhos de teclado<\/h2>/);
+    assert.match(
+      HTML_SOURCE,
+      /<h2 id="shortcuts-title" class="shortcuts-title"><button type="button" id="shortcuts-toggle" class="shortcuts-toggle" aria-expanded="false" aria-controls="shortcuts-body">Atalhos de teclado<span class="shortcuts-toggle-icon" aria-hidden="true">▾<\/span><\/button><\/h2>/,
+    );
     assert.ok(HTML_SOURCE.includes("<kbd>(</kbd> <kbd>)</kbd>"));
     for (const key of ["^", "p", "!", "m", "_", "r", "c"]) {
       assert.ok(HTML_SOURCE.includes(`<kbd>${key}</kbd>`), `atalho ${key} na lista`);
     }
   });
 
-  test("a lista fica dentro da calculadora, depois do teclado, e some no mobile", () => {
-    assert.match(HTML_SOURCE, /<\/div>\s*<section class="shortcuts"[\s\S]*<\/section>\s*<\/main>/);
+  test("a lista fica no fim da coluna do histórico (não dentro da calculadora), e some no mobile", () => {
+    assert.match(HTML_SOURCE, /<section class="history"[\s\S]*<section class="shortcuts"[\s\S]*<\/section>\s*<\/section>\s*<\/div>/);
+    assert.ok(HTML_SOURCE.indexOf('</main>') < HTML_SOURCE.indexOf('<section class="shortcuts"'));
     assert.match(CSS_SOURCE, /\.shortcuts\s*\{[^}]*color:\s*#a5a5a5;[^}]*\}/);
     assert.match(MOBILE_CSS, /\.shortcuts\s*\{\s*display:\s*none;\s*\}/);
+  });
+});
+
+// CALC-18: a legenda de atalhos começa recolhida no desktop e abre e fecha pelo botão do título.
+describe("CALC-18: legenda de atalhos recolhível", () => {
+  // As nove teclas da legenda (parênteses contam como uma).
+  const SHORTCUT_KEYS = ["(", "^", "p", "!", "m", "_", "r", "c", "E"];
+
+  test("começa recolhida: botão com aria-expanded=\"false\" e corpo da lista com hidden", () => {
+    const calc = createCalculator({ storage: {} });
+    assert.equal(calc.shortcutsExpanded(), "false");
+    assert.equal(calc.shortcutsBodyHidden(), true);
+    assert.match(HTML_SOURCE, /<div id="shortcuts-body" class="shortcuts-body" hidden>/);
+  });
+
+  test("clique no botão abre a lista e um segundo clique fecha, com aria-expanded acompanhando", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.tapShortcutsToggle();
+    assert.equal(calc.shortcutsExpanded(), "true");
+    assert.equal(calc.shortcutsBodyHidden(), false);
+    calc.tapShortcutsToggle();
+    assert.equal(calc.shortcutsExpanded(), "false");
+    assert.equal(calc.shortcutsBodyHidden(), true);
+  });
+
+  test("[hidden] vence o display da lista: a regra .shortcuts-body[hidden] fica no CSS", () => {
+    assert.match(CSS_SOURCE, /\.shortcuts-body\[hidden\]\s*\{\s*display:\s*none;\s*\}/);
+  });
+
+  test("o botão tem foco visível e o ícone ▾ fica fora do nome acessível (aria-hidden)", () => {
+    assert.match(CSS_SOURCE, /\.shortcuts-toggle:focus-visible\s*\{[^}]*outline:/);
+    assert.match(HTML_SOURCE, /<span class="shortcuts-toggle-icon" aria-hidden="true">▾<\/span>/);
+  });
+
+  test("tamanho de 13px nos nomes e descrições e cor #a5a5a5 sobre o fundo preto não mudaram", () => {
+    assert.match(CSS_SOURCE, /\.shortcuts-list\s*\{[^}]*font-size:\s*0\.8125rem;[^}]*\}/);
+    assert.match(CSS_SOURCE, /\.shortcuts\s*\{[^}]*color:\s*#a5a5a5;[^}]*\}/);
+  });
+
+  test("cada um dos nove atalhos dá o mesmo resultado com a legenda aberta ou fechada", () => {
+    // Uma calculadora por vez: o harness compartilha o estado de src/main.js entre instâncias (ver a nota no teste de copiar e colar),
+    // então a segunda calculadora criada passaria a receber as teclas da primeira. Lê-se o resultado da fechada antes de criar a aberta.
+    for (const key of SHORTCUT_KEYS) {
+      const closed = createCalculator({ storage: {} });
+      closed.type("2", key);
+      const displayFechada = closed.display();
+      const memoriaFechada = closed.memoryValue();
+
+      const opened = createCalculator({ storage: {} });
+      opened.tapShortcutsToggle();
+      opened.type("2", key);
+      assert.equal(opened.display(), displayFechada, `display com o atalho ${key}`);
+      assert.equal(opened.memoryValue(), memoriaFechada, `memória com o atalho ${key}`);
+    }
   });
 });
 
@@ -5116,16 +5526,489 @@ describe("CALC-72: casos de borda de copiar e colar o visor", () => {
   });
 });
 
+// CALC-19: ordem de tabulação no desktop. A partir de 768px os 40 botões do teclado ficam no .keypad, na ordem visual
+// (de cima para baixo e, na mesma linha, da esquerda para a direita). Abaixo de 768px vale a marcação de index.html.
+// Não há tabindex: o Tab segue a ordem do DOM. Os testes simulam o Tab a partir do display (ordemDeTab) sobre os nós montados a partir do HTML real.
+const LINHAS_VISUAIS = [
+  ["MC", "MR", "M+", "AC", "+/-", "%", "÷"],
+  ["M-", "x²", "log", "7", "8", "9", "×"],
+  ["ln", "sen", "cos", "4", "5", "6", "−"],
+  ["tan", "xʸ", "π", "1", "2", "3", "+"],
+  ["e", "EXP", "1/x", "0", ".", "="],
+  ["x!", "√x", "(", "⌫"],
+  [")", "Ans"],
+];
+
+// Foco do documento mínimo (activeElement). Como no navegador, mover um nó com o foco (appendChild) tira o foco dele.
+// Zerado por montarCalculadoraNaLargura, que monta uma calculadora nova.
+const focoDoDocumento = { ativo: null };
+
+// Nó mínimo do DOM: filhos, pai, data-*, estilo, classList, ouvintes de clique com propagação (como no navegador).
+function criarBotaoOuContainer(tagName, attributes = {}, textContent = "") {
+  const dataset = {};
+  for (const [name, value] of Object.entries(attributes)) {
+    if (name.startsWith("data-")) {
+      dataset[name.slice(5)] = value;
+    }
+  }
+  return {
+    tagName: tagName.toUpperCase(),
+    id: attributes.id ?? "",
+    textContent,
+    dataset,
+    attributes: { ...attributes },
+    style: {},
+    classList: createClassList(),
+    children: [],
+    parent: null,
+    listeners: {},
+    setAttribute(name, value) {
+      this.attributes[name] = String(value);
+    },
+    getAttribute(name) {
+      return name in this.attributes ? this.attributes[name] : null;
+    },
+    addEventListener(type, listener) {
+      (this.listeners[type] ??= []).push(listener);
+    },
+    appendChild(filho) {
+      if (filho.parent) {
+        filho.parent.children = filho.parent.children.filter((outro) => outro !== filho);
+      }
+      if (focoDoDocumento.ativo === filho) {
+        focoDoDocumento.ativo = null;
+      }
+      filho.parent = this;
+      this.children.push(filho);
+      return filho;
+    },
+    focus() {
+      focoDoDocumento.ativo = this;
+    },
+    querySelectorAll(seletor) {
+      assert.equal(seletor, "button");
+      return botoesDescendentes(this);
+    },
+    contains(outro) {
+      for (let no = outro; no; no = no.parent) {
+        if (no === this) {
+          return true;
+        }
+      }
+      return false;
+    },
+    closest(seletor) {
+      let no = this;
+      while (no && no.tagName !== seletor.toUpperCase()) {
+        no = no.parent;
+      }
+      return no ?? null;
+    },
+    click() {
+      const event = { target: this };
+      for (let no = this; no; no = no.parent) {
+        for (const listener of no.listeners.click ?? []) {
+          listener(event);
+        }
+      }
+    },
+  };
+}
+
+// Botões descendentes de um nó, na ordem do documento (a ordem do Tab).
+function botoesDescendentes(no) {
+  return no.children.flatMap((filho) => [...(filho.tagName === "BUTTON" ? [filho] : []), ...botoesDescendentes(filho)]);
+}
+
+function rotulos(botoes) {
+  return botoes.map((botao) => botao.textContent);
+}
+
+// Botões de um trecho de HTML (texto do botão e atributos), como o navegador os lê.
+function botoesDoTrecho(trecho) {
+  return [...trecho.matchAll(/<button([^>]*)>([^<]*)<\/button>/g)].map(([, atributos, texto]) =>
+    criarBotaoOuContainer(
+      "button",
+      Object.fromEntries([...atributos.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, nome, valor]) => [nome, valor])),
+      texto,
+    ),
+  );
+}
+
+// Os dois contêineres do painel de index.html, com os botões na marcação original.
+function painelDoHtml(html) {
+  const painel = html.slice(html.indexOf('<div class="panel">'), html.indexOf('</main>'));
+  const scientific = criarBotaoOuContainer("div", { class: "scientific" });
+  const keypad = criarBotaoOuContainer("div", { class: "keypad" });
+  const trechoCientifico = painel.slice(painel.indexOf('<div class="scientific">'), painel.indexOf('<div class="keypad">'));
+  const trechoTeclado = painel.slice(painel.indexOf('<div class="keypad">'));
+  for (const botao of botoesDoTrecho(trechoCientifico)) {
+    scientific.appendChild(botao);
+  }
+  for (const botao of botoesDoTrecho(trechoTeclado)) {
+    keypad.appendChild(botao);
+  }
+  return { scientific, keypad };
+}
+
+// Documento mínimo: os dois contêineres, os botões por id (os de função são buscados pelo id) e o restante como elementos vazios.
+function documentoDoPainel(painel) {
+  const todos = () => [...botoesDescendentes(painel.scientific), ...botoesDescendentes(painel.keypad)];
+  const ouvintes = {};
+  return {
+    ouvintes,
+    get activeElement() {
+      return focoDoDocumento.ativo;
+    },
+    querySelector: (seletor) => (seletor === ".scientific" ? painel.scientific : seletor === ".keypad" ? painel.keypad : null),
+    getElementById: (id) => todos().find((botao) => botao.id === id) ?? createElementMock("div"),
+    createElement: (tagName) => createElementMock(tagName),
+    addEventListener(tipo, ouvinte) {
+      (ouvintes[tipo] ??= []).push(ouvinte);
+    },
+  };
+}
+
+// Janela com matchMedia de 768px. mudarLargura dispara o ouvinte de mudança, como o navegador faz ao cruzar o corte.
+function janelaComLargura(largura) {
+  const ouvintes = [];
+  const consulta = {
+    matches: largura >= 768,
+    addEventListener(tipo, ouvinte) {
+      if (tipo === "change") {
+        ouvintes.push(ouvinte);
+      }
+    },
+  };
+  return {
+    win: {
+      matchMedia(midia) {
+        assert.equal(midia, "(min-width: 768px)");
+        return consulta;
+      },
+      addEventListener() {},
+      getSelection: () => ({ toString: () => "" }),
+    },
+    mudarLargura(novaLargura) {
+      consulta.matches = novaLargura >= 768;
+      for (const ouvinte of ouvintes) {
+        ouvinte({ matches: consulta.matches });
+      }
+    },
+  };
+}
+
+// Monta a calculadora real (start de src/main.js) sobre o DOM mínimo, na largura pedida. A árvore tem o visor antes do painel,
+// como em index.html, para que o Tab possa partir do display.
+function montarCalculadoraNaLargura(largura) {
+  focoDoDocumento.ativo = null;
+  const painel = painelDoHtml(HTML_SOURCE);
+  const display = criarBotaoOuContainer("output", { id: "display", class: "display" }, "0");
+  const raiz = criarBotaoOuContainer("main", { class: "calculator" });
+  const area = criarBotaoOuContainer("div", { class: "panel" });
+  raiz.appendChild(display);
+  raiz.appendChild(area);
+  area.appendChild(painel.scientific);
+  area.appendChild(painel.keypad);
+  const janela = janelaComLargura(largura);
+  const doc = documentoDoPainel(painel);
+  const app = start(doc, janela.win, createLocalStorage({}));
+  return { ...painel, display, raiz, ...janela, app, doc };
+}
+
+// Tecla do teclado físico (keydown ou keyup) no documento montado. Devolve o evento, para checar preventDefault.
+function teclaNoDesktop(calc, tipo, tecla, { target = calc.raiz, code = "" } = {}) {
+  const evento = {
+    key: tecla,
+    code,
+    target,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    },
+  };
+  for (const ouvinte of calc.doc.ouvintes[tipo] ?? []) {
+    ouvinte(evento);
+  }
+  return evento;
+}
+
+// Enter com o foco num botão. Se a calculadora não cancela o evento, o navegador aciona o botão focado (clique nativo).
+function enterComFocoNo(calc, botao) {
+  const evento = teclaNoDesktop(calc, "keydown", "Enter", { target: botao });
+  if (!evento.defaultPrevented) {
+    botao.click();
+  }
+  return evento;
+}
+
+// Tab simulado, pelas regras de navegação sequencial do navegador: só entram elementos focáveis (button, ou qualquer nó com
+// tabindex não negativo), que não estejam desabilitados nem escondidos (display none, hidden ou inert, com a subárvore toda).
+// A ordem é a dos tabindex positivos (crescentes) primeiro e, depois, a do documento. Não é um navegador: é a regra dele aplicada à árvore montada.
+function estaEscondido(no) {
+  return no.style.display === "none" || no.getAttribute("hidden") !== null || no.getAttribute("inert") !== null;
+}
+
+function ehFocavel(no) {
+  if (no.getAttribute("disabled") !== null) {
+    return false;
+  }
+  const tabindex = no.getAttribute("tabindex");
+  if (tabindex !== null) {
+    return Number(tabindex) >= 0;
+  }
+  return no.tagName === "BUTTON";
+}
+
+function focaveisNaOrdemDoDocumento(no) {
+  if (estaEscondido(no)) {
+    return [];
+  }
+  const proprio = ehFocavel(no) ? [no] : [];
+  return [...proprio, ...no.children.flatMap(focaveisNaOrdemDoDocumento)];
+}
+
+function ordemDeTab(raiz) {
+  const focaveis = focaveisNaOrdemDoDocumento(raiz);
+  const positivo = (no) => Number(no.getAttribute("tabindex")) > 0;
+  const positivos = focaveis
+    .filter(positivo)
+    .sort((a, b) => Number(a.getAttribute("tabindex")) - Number(b.getAttribute("tabindex")));
+  return [...positivos, ...focaveis.filter((no) => !positivo(no))];
+}
+
+// Rótulos, na ordem em que um Tab sucessivo a partir do display levaria o foco. O display não é focável e vem antes de todos os botões,
+// então o percurso a partir dele é a ordem completa do Tab.
+function percorrerTabAPartirDoDisplay(calc) {
+  return ordemDeTab(calc.raiz).map((no) => no.textContent);
+}
+
+// Clica no botão com o rótulo dado (qualquer um dos dois contêineres) e devolve o texto do visor.
+function clicarNoRotulo(calc, rotulo) {
+  const botao = [...botoesDescendentes(calc.scientific), ...botoesDescendentes(calc.keypad)].find(
+    (candidato) => candidato.textContent === rotulo,
+  );
+  assert.ok(botao, `botão ${rotulo} não encontrado`);
+  botao.click();
+  return calc.app.getState().current;
+}
+
+function sequenciaDe(calc, rotulos) {
+  let texto = "";
+  for (const rotulo of rotulos) {
+    texto = clicarNoRotulo(calc, rotulo);
+  }
+  return texto;
+}
+
+// Os 40 botões do teclado (funções e teclado numérico), na ordem do documento, em qualquer largura.
+function todosOsBotoes(calc) {
+  return [...botoesDescendentes(calc.scientific), ...botoesDescendentes(calc.keypad)];
+}
+
+// Clica em cada um dos 40 botões e confere que o efeito é o da própria ação do botão: o motor (handleButton) aplicado
+// ao data-* dele, a partir do estado antes do clique. Antes de cada clique o visor vira "2", para que uma ação aplicada
+// duas vezes apareça (x² de 2 dá 4, não 16). Se o clique não acionar a ação do botão, ou acionar duas vezes, o teste falha.
+function confereCadaBotao(calc) {
+  const botoes = todosOsBotoes(calc);
+  assert.equal(botoes.length, 40);
+  for (const botao of botoes) {
+    sequenciaDe(calc, ["AC", "2"]);
+    const { state: esperado } = handleButton(calc.app.getState(), botao.dataset);
+    botao.click();
+    const depois = calc.app.getState();
+    assert.deepEqual(
+      { current: depois.current, memory: depois.memory, angleUnit: depois.angleUnit },
+      { current: esperado.current, memory: esperado.memory, angleUnit: esperado.angleUnit },
+      `botão ${botao.textContent}`,
+    );
+  }
+}
+
+// A ordem do DOM confere com a largura: visual (com o .keypad reunido) a partir de 768px, e a de index.html abaixo.
+function confereOrdemDaLargura(calc, largura) {
+  const original = painelDoHtml(HTML_SOURCE);
+  if (largura >= 768) {
+    assert.deepEqual(percorrerTabAPartirDoDisplay(calc), LINHAS_VISUAIS.flat(), `largura ${largura}`);
+  } else {
+    assert.deepEqual(
+      percorrerTabAPartirDoDisplay(calc),
+      [...rotulos(botoesDescendentes(original.scientific)), ...rotulos(botoesDescendentes(original.keypad))],
+      `largura ${largura}`,
+    );
+  }
+}
+
+// Próximo botão de um Tab a partir do botão que tem o foco agora.
+function proximoNoTab(calc) {
+  const ordem = ordemDeTab(calc.raiz);
+  const atual = ordem.indexOf(calc.doc.activeElement);
+  assert.notEqual(atual, -1, "o foco não está num botão do Tab");
+  return ordem[atual + 1]?.textContent;
+}
+
+describe("CALC-19: ordem de tabulação do teclado no desktop", () => {
+  test("a partir de 768px, Tab a partir do display percorre os 40 botões na ordem derivada das posições: de cima para baixo e, na linha, da esquerda para a direita", () => {
+    const calc = montarCalculadoraNaLargura(768);
+    const ordemDoTab = percorrerTabAPartirDoDisplay(calc);
+    const ordemPelaGrade = botoesDescendentes(calc.keypad)
+      .map((botao) => ({
+        rotulo: botao.textContent,
+        linha: Number(botao.style.gridRow),
+        coluna: parseInt(botao.style.gridColumn, 10),
+      }))
+      .sort((a, b) => a.linha - b.linha || a.coluna - b.coluna)
+      .map((item) => item.rotulo);
+    assert.equal(ordemDoTab.length, 40);
+    assert.deepEqual(ordemDoTab, LINHAS_VISUAIS.flat());
+    assert.deepEqual(ordemDoTab, ordemPelaGrade);
+  });
+
+  test("cada botão fica na linha da grade que a tela mostra, e as funções saem de .scientific (que fica escondido)", () => {
+    const calc = montarCalculadoraNaLargura(1200);
+    for (const botao of botoesDescendentes(calc.keypad)) {
+      const linha = LINHAS_VISUAIS.findIndex((linhaVisual) => linhaVisual.includes(botao.textContent)) + 1;
+      assert.equal(Number(botao.style.gridRow), linha, botao.textContent);
+    }
+    assert.equal(calc.keypad.classList.contains("teclado-unico"), true);
+    assert.equal(calc.scientific.children.length, 0);
+    assert.equal(calc.scientific.style.display, "none");
+  });
+
+  test("abaixo de 768px a ordem do DOM é a de index.html: funções em .scientific, teclado em .keypad, sem posição de grade", () => {
+    const calc = montarCalculadoraNaLargura(767);
+    const original = painelDoHtml(HTML_SOURCE);
+    assert.deepEqual(rotulos(botoesDescendentes(calc.scientific)), rotulos(botoesDescendentes(original.scientific)));
+    assert.deepEqual(rotulos(botoesDescendentes(calc.keypad)), rotulos(botoesDescendentes(original.keypad)));
+    for (const botao of [...botoesDescendentes(calc.scientific), ...botoesDescendentes(calc.keypad)]) {
+      assert.equal(botao.style.gridRow, undefined, botao.textContent);
+      assert.equal(botao.style.gridColumn, undefined, botao.textContent);
+    }
+    assert.equal(calc.keypad.classList.contains("teclado-unico"), false);
+    assert.ok(!calc.scientific.style.display);
+  });
+
+  test("ao cruzar 768px nos dois sentidos, a ordem do DOM acompanha a largura atual e volta à de index.html ao sair do desktop", () => {
+    const calc = montarCalculadoraNaLargura(500);
+    const original = painelDoHtml(HTML_SOURCE);
+    calc.mudarLargura(800);
+    assert.deepEqual(rotulos(botoesDescendentes(calc.keypad)), LINHAS_VISUAIS.flat());
+    calc.mudarLargura(700);
+    assert.deepEqual(rotulos(botoesDescendentes(calc.scientific)), rotulos(botoesDescendentes(original.scientific)));
+    assert.deepEqual(rotulos(botoesDescendentes(calc.keypad)), rotulos(botoesDescendentes(original.keypad)));
+    calc.mudarLargura(1024);
+    assert.deepEqual(rotulos(botoesDescendentes(calc.keypad)), LINHAS_VISUAIS.flat());
+  });
+
+  test("ao cruzar 768px nos dois sentidos, cada um dos 40 botões aciona a sua própria ação, com a ordem do Tab da largura atual", () => {
+    const calc = montarCalculadoraNaLargura(500);
+    // Sobe e desce o corte várias vezes: 500 → 800 → 700 → 1024 → 767 → 768 → 600.
+    for (const largura of [500, 800, 700, 1024, 767, 768, 600]) {
+      calc.mudarLargura(largura);
+      confereOrdemDaLargura(calc, largura);
+      confereCadaBotao(calc);
+    }
+  });
+
+  test("nenhum botão do teclado usa tabindex positivo: no código-fonte e em cada um dos 40 botões montados, no desktop e no mobile", () => {
+    const fontes = [
+      HTML_SOURCE,
+      fs.readFileSync(path.join(ROOT, "src", "keypad.js"), "utf8"),
+      fs.readFileSync(path.join(ROOT, "src", "main.js"), "utf8"),
+    ].join("\n");
+    assert.doesNotMatch(fontes, /tabindex=["']?[1-9]/i);
+    assert.doesNotMatch(fontes, /tabIndex\s*=\s*[1-9]/);
+    for (const largura of [500, 800]) {
+      const calc = montarCalculadoraNaLargura(largura);
+      for (const botao of todosOsBotoes(calc)) {
+        const tabindex = botao.getAttribute("tabindex");
+        assert.ok(tabindex === null || Number(tabindex) <= 0, `botão ${botao.textContent} na largura ${largura}`);
+      }
+    }
+  });
+
+  test("o teclado vira uma grade de 7 colunas só no desktop: 3 colunas científicas e 4 básicas, no mesmo lado dos botões", () => {
+    assert.match(CSS_DESKTOP, /\.teclado-unico\s*\{\s*grid-template-columns:\s*repeat\(3,\s*var\(--cell\)\)\s*repeat\(4,\s*var\(--cell\)\);\s*\}/);
+  });
+
+  test("com um botão focado, cruzar 768px nos dois sentidos mantém o foco nele, e o próximo Tab segue a ordem da largura nova", () => {
+    // log fica em .scientific no mobile (o Tab vai para ln) e na linha 2 da grade do desktop (o Tab vai para 7).
+    const calc = montarCalculadoraNaLargura(500);
+    const log = todosOsBotoes(calc).find((botao) => botao.textContent === "log");
+    log.focus();
+    calc.mudarLargura(800);
+    assert.equal(calc.doc.activeElement, log, "foco depois de ir para 800px");
+    assert.equal(proximoNoTab(calc), "7");
+    calc.mudarLargura(500);
+    assert.equal(calc.doc.activeElement, log, "foco depois de voltar para 500px");
+    assert.equal(proximoNoTab(calc), "ln");
+  });
+
+  test("no desktop, Enter com o foco num dos 20 botões de função age como o clique desse botão, em 500 e 800px (não vira igual)", () => {
+    for (const largura of [500, 800]) {
+      const calc = montarCalculadoraNaLargura(largura);
+      const funcoes = todosOsBotoes(calc).filter((botao) => botao.id !== "");
+      assert.equal(funcoes.length, 20);
+      for (const botao of funcoes) {
+        sequenciaDe(calc, ["AC", "2", "+", "3"]);
+        const { state: esperado } = handleButton(calc.app.getState(), botao.dataset);
+        const evento = enterComFocoNo(calc, botao);
+        assert.equal(evento.defaultPrevented, false, `Enter em ${botao.textContent} na largura ${largura}`);
+        const depois = calc.app.getState();
+        assert.deepEqual(
+          { current: depois.current, memory: depois.memory, angleUnit: depois.angleUnit },
+          { current: esperado.current, memory: esperado.memory, angleUnit: esperado.angleUnit },
+          `botão ${botao.textContent} na largura ${largura}`,
+        );
+      }
+    }
+  });
+
+  test("no desktop, Enter com o foco num botão do teclado numérico continua sendo igual: 2 + 3, Enter com foco no 7 resulta em 5", () => {
+    for (const largura of [500, 800]) {
+      const calc = montarCalculadoraNaLargura(largura);
+      sequenciaDe(calc, ["AC", "2", "+", "3"]);
+      const evento = enterComFocoNo(calc, todosOsBotoes(calc).find((botao) => botao.textContent === "7"));
+      assert.equal(evento.defaultPrevented, true, `largura ${largura}`);
+      assert.equal(calc.app.getState().current, "5", `largura ${largura}`);
+    }
+  });
+
+  test("no desktop, a tecla física realça só o botão que tem a tecla: m realça M+, e nenhum botão de função sem tecla", () => {
+    const calc = montarCalculadoraNaLargura(800);
+    teclaNoDesktop(calc, "keydown", "m", { code: "KeyM" });
+    const realcados = todosOsBotoes(calc)
+      .filter((botao) => botao.classList.contains("is-pressed"))
+      .map((botao) => botao.textContent);
+    assert.deepEqual(realcados, ["M+"]);
+    teclaNoDesktop(calc, "keyup", "m", { code: "KeyM" });
+    assert.equal(todosOsBotoes(calc).some((botao) => botao.classList.contains("is-pressed")), false);
+  });
+
+  test("o ADR da abordagem existe e registra a decisão, as alternativas e o motivo", () => {
+    const adr = fs.readFileSync(path.join(ROOT, "docs", "adr", "0001-ordem-de-tabulacao-do-teclado-no-desktop.md"), "utf8");
+    assert.match(adr, /CALC-19/);
+    assert.match(adr, /## Decisão/);
+    assert.match(adr, /## Alternativas/);
+    assert.match(adr, /## Motivo/);
+  });
+});
+
 describe("CALC-9: critérios de aceite do aproveitamento da tela desktop", () => {
-  // Blocos de tema.css: 768px a 1023px (uma coluna, com teto max(1200px, 60vw)) e a partir de 1024px (três colunas).
+  // Blocos de tema.css: 768px a 1023px (uma coluna, com teto de 1200px) e a partir de 1024px (painel com duas colunas).
   const TEMA = CSS_FILES[0];
   const HISTORICO = CSS_FILES[3];
   const BLOCO_768 = TEMA.split("@media (min-width: 768px)")[1].split("@media (min-width: 1024px)")[0];
   const BLOCO_1024 = TEMA.split("@media (min-width: 1024px)")[1].split("@media (max-width: 767px)")[0];
   const HISTORICO_768 = HISTORICO.split("@media (min-width: 768px)")[1].split("@media (min-width: 1024px)")[0];
+  const HISTORICO_1024 = HISTORICO.slice(HISTORICO.indexOf("@media (min-width: 1024px)")).split("@media (max-width: 767px)")[0];
 
-  test("a partir de 1440px o conjunto tem max-width de max(1200px, 60vw): 1200px até 2000px e 60% da viewport acima disso", () => {
-    assert.match(BLOCO_768, /\.layout\s*\{[^}]*max-width:\s*max\(1200px,\s*60vw\);[^}]*\}/);
+  test("o teto do painel é fixo em 1200px, sem max(1200px, 60vw) da CALC-9 (ficha CALC-20)", () => {
+    assert.match(BLOCO_768, /\.layout\s*\{[^}]*max-width:\s*1200px;[^}]*\}/);
+    assert.doesNotMatch(TEMA, /60vw/);
   });
 
   test("entre 768px e 1023px o conjunto fica em uma coluna só: calculadora em cima e histórico embaixo", () => {
@@ -5134,13 +6017,48 @@ describe("CALC-9: critérios de aceite do aproveitamento da tela desktop", () =>
     assert.doesNotMatch(HISTORICO_768, /grid-column/);
   });
 
-  test("a partir de 1024px volta para três colunas: calculadora no meio e histórico na direita", () => {
-    assert.match(BLOCO_1024, /\.layout\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*auto\s*minmax\(0,\s*1fr\);[^}]*\}/);
-    assert.match(BLOCO_1024, /\.calculator\s*\{[^}]*grid-column:\s*2;[^}]*\}/);
-    assert.match(HISTORICO.split("@media (min-width: 1024px)")[1], /\.history\s*\{[^}]*grid-column:\s*3;[^}]*\}/);
+  test("a partir de 1024px o painel tem duas colunas: calculadora à esquerda (360px) e histórico com o resto", () => {
+    assert.match(BLOCO_1024, /\.layout\s*\{[^}]*grid-template-columns:\s*360px\s+minmax\(0,\s*1fr\);[^}]*\}/);
+    assert.match(BLOCO_1024, /\.calculator\s*\{[^}]*grid-column:\s*1;[^}]*\}/);
+    assert.match(HISTORICO_1024, /\.history\s*\{[^}]*grid-column:\s*2;[^}]*\}/);
   });
 
-  test("abaixo de 768px (mobile) o teto de max(1200px, 60vw) não se aplica: o .layout do mobile não tem max-width", () => {
-    assert.doesNotMatch(MOBILE_CSS, /max-width:\s*max\(1200px/);
+  test("a partir de 1024px o .layout é um painel único: largura de 1200px (teto), fundo preto e cantos arredondados", () => {
+    assert.match(BLOCO_1024, /\.layout\s*\{[^}]*width:\s*min\(1200px,\s*100%\);[^}]*\}/);
+    assert.match(BLOCO_1024, /\.layout\s*\{[^}]*background:\s*#000000;[^}]*border-radius:\s*1\.5rem;[^}]*\}/);
+  });
+
+  test("abaixo de 768px (mobile) o teto de 1200px não se aplica: o .layout do mobile não tem max-width", () => {
+    assert.doesNotMatch(MOBILE_CSS, /max-width:\s*1200px/);
+  });
+});
+
+describe("CALC-20: painel único com duas colunas, altura guiada pela calculadora", () => {
+  const HISTORICO = CSS_FILES[3];
+  const HISTORICO_1024 = HISTORICO.slice(HISTORICO.indexOf("@media (min-width: 1024px)")).split("@media (max-width: 767px)")[0];
+
+  test("a coluna do histórico fica fora do cálculo de altura da linha (contain: size), e a altura do painel vem da calculadora", () => {
+    assert.match(HISTORICO_1024, /\.history\s*\{[^}]*contain:\s*size;[^}]*\}/);
+    assert.match(HISTORICO_1024, /\.history\s*\{[^}]*width:\s*auto;[^}]*\}/);
+  });
+
+  test("a partir de 1024px a lista do histórico ocupa a altura que sobra e rola, sem o limite de 26rem", () => {
+    assert.match(HISTORICO_1024, /\.history-list\s*\{[^}]*flex:\s*1\s+1\s+auto;[^}]*min-height:\s*0;[^}]*max-height:\s*none;[^}]*\}/);
+  });
+
+  test("a regra de 1024px da lista vem depois da base: a mesma especificidade faria a base (26rem) vencer", () => {
+    const base = HISTORICO.search(/^\.history-list \{/m);
+    const desktop = HISTORICO.search(/^ {2}\.history-list \{\r?\n {4}flex: 1 1 auto;/m);
+    assert.ok(base >= 0 && desktop > base, "a regra de desktop da lista precisa vir depois da base");
+  });
+
+  test("a legenda de atalhos fica na coluna do histórico, depois das ações, fora da calculadora", () => {
+    assert.match(HTML_SOURCE, /<section class="history"[\s\S]*<section class="shortcuts"[\s\S]*<\/section>\s*<\/section>\s*<\/div>/);
+    assert.ok(HTML_SOURCE.indexOf('</main>') < HTML_SOURCE.indexOf('<section class="shortcuts"'));
+    assert.ok(HTML_SOURCE.indexOf('id="history-actions"') < HTML_SOURCE.indexOf('<section class="shortcuts"'));
+  });
+
+  test("a legenda no histórico não encolhe e não soma margem extra ao gap da coluna (a partir de 768px)", () => {
+    assert.match(HISTORICO, /\.history \.shortcuts\s*\{\s*flex:\s*none;\s*margin:\s*0;\s*\}/);
   });
 });

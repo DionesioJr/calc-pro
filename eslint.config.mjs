@@ -23,8 +23,10 @@ export default [
     files: ["src/ui.js"],
     languageOptions: {
       globals: {
+        ACTIONS: "readonly",
         OPEN_PAREN: "readonly",
         OPERATIONS: "readonly",
+        liveExpression: "readonly",
         openDepth: "readonly",
         trailingOperator: "readonly",
       },
@@ -34,8 +36,20 @@ export default [
     files: ["src/keyboard.js"],
     languageOptions: {
       globals: {
+        ACTIONS: "readonly",
+        datasetOf: "readonly",
         hideHistoryPanel: "readonly",
         isHistoryPanelShown: "readonly",
+      },
+    },
+  },
+  {
+    // Usa o registro de ações e o despacho de calculator.js (CALC-59), carregado antes.
+    files: ["src/keypad.js"],
+    languageOptions: {
+      globals: {
+        ACTION_BY_ID: "readonly",
+        datasetOf: "readonly",
       },
     },
   },
@@ -43,6 +57,12 @@ export default [
     files: ["src/main.js"],
     languageOptions: {
       globals: {
+        ACTIONS: "readonly",
+        MAX_RESULT: "readonly",
+        bindDesktopKeypad: "readonly",
+        isHistoryPanelShown: "readonly",
+        pasteNumber: "readonly",
+        renderKeypad: "readonly",
         handleButton: "readonly",
         initialState: "readonly",
         showResult: "readonly",

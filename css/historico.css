@@ -30,26 +30,29 @@
 
   /* Barra de rolagem no tema escuro. scrollbar-color: Chrome/Edge 121+ e Firefox. Chrome anterior à 121 mostra a barra padrão. */
   .history-list {
-    flex: 1 1 auto;
-    min-height: 0;
     scrollbar-width: thin;
     scrollbar-color: #333333 #000000;
   }
+
+  /* Atalhos dentro da coluna do histórico: o gap da coluna já separa, e a legenda não encolhe. */
+  .history .shortcuts {
+    flex: none;
+    margin: 0;
+  }
 }
 
-/* A partir de 1024px: o histórico ocupa a coluna da direita, com a altura da linha da grade (a da calculadora).
- * Estica até essa altura, e contain: size impede que o conteúdo a aumente: a lista preenche o espaço e rola.
- * Não pode ficar no bloco de 768px: entre 768px e 1023px o histórico está em uma coluna só, e a linha dele
- * teria altura zero com contain: size. */
 @media (min-width: 1024px) {
+  /* Coluna da direita do painel (tema.css). Estica até a altura da linha da grade (a da calculadora), e o
+   * contain de tamanho impede que o conteúdo a aumente: a lista preenche o espaço e rola. Entre 768px e 1023px
+   * o histórico fica embaixo da calculadora, então esta regra não vale ali (a linha dele teria altura zero). */
   .history {
-    grid-column: 3;
-    justify-self: start;
+    grid-column: 2;
+    width: auto;
     align-self: stretch;
     contain: size;
   }
 
-  /* Seletor mais específico que a base de .history-list, que vem depois neste arquivo: sem teto, a lista usa a altura do painel. */
+  /* Seletor mais específico que a base de .history-list: sem teto, a lista usa a altura do painel. */
   .history .history-list {
     max-height: none;
   }
@@ -87,6 +90,16 @@
   max-height: 26rem;
   overflow-y: auto;
   list-style: none;
+}
+
+/* A partir de 1024px a lista ocupa a altura que sobra na coluna e rola dentro dela (sem o limite de 26rem).
+ * Fica logo depois da regra base: a ordem vence a cascata, já que a base tem a mesma especificidade. */
+@media (min-width: 1024px) {
+  .history-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+  }
 }
 
 /* Lista vazia (hidden): sem display flex acima, some de vez, inclusive do foco por teclado. */

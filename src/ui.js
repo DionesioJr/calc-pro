@@ -1,21 +1,24 @@
 "use strict";
 
-// Interface: desenha o visor e os indicadores a partir do estado, e controla o painel do histórico no mobile.
-// Tamanho do display pelo número de caracteres exibidos (sinal e ponto contam).
-const DISPLAY_SIZES = [
-  { maxLength: 6, className: "display-64" },
-  { maxLength: 8, className: "display-48" },
-  { maxLength: Infinity, className: "display-40" },
-];
+// Interface: desenha o visor e os indicadores a partir do estado, controla o painel do histórico no mobile e a legenda de atalhos no desktop.
+// Tamanhos menores que o padrão de 64px do .display (css/display.css), do maior para o menor.
+// O 64px é o padrão; se o texto não cabe na largura do visor, a fonte passa a 48px e depois a 40px.
+const DISPLAY_FONT_CLASSES = ["display-48", "display-40"];
 
 // Ids das ações binárias (+, −, ×, ÷, xʸ), tiradas do registro ACTIONS: dizem só quais botões são operadores, não fazem conta.
 const BINARY_ACTION_IDS = new Set(ACTIONS.filter((action) => action.type === "binary").map((action) => action.id));
 
 let display = null;
+// Linha de expressão acima do visor (CALC-11): fica fora da região aria-live do visor, para não ser anunciada a cada tecla.
+let expressionLine = null;
 let calculatorElement = null;
 let historyOpen = null;
 let historyPanel = null;
 let historyClose = null;
+// Legenda de atalhos (CALC-18): começa recolhida; o botão do título mostra e esconde a lista.
+let shortcutsToggle = null;
+let shortcutsBody = null;
+let shortcutsOpen = false;
 let memoryIndicator = null;
 let parenIndicator = null;
 let parenSymbols = null;
@@ -35,10 +38,13 @@ let operatorButtons = [];
 // Liga a interface ao documento: visor, indicadores, botões de operador e o painel do histórico (abrir, fechar, desktop).
 function bindUi(doc, win) {
   display = doc.getElementById("display");
+  expressionLine = doc.getElementById("live-expression");
   calculatorElement = doc.getElementById("calculator");
   historyOpen = doc.getElementById("history-open");
   historyPanel = doc.getElementById("history-panel");
   historyClose = doc.getElementById("history-close");
+  shortcutsToggle = doc.getElementById("shortcuts-toggle");
+  shortcutsBody = doc.getElementById("shortcuts-body");
   memoryIndicator = doc.getElementById("memory-indicator");
   parenIndicator = doc.getElementById("paren-indicator");
   parenSymbols = doc.getElementById("paren-symbols");
@@ -71,6 +77,17 @@ function bindUi(doc, win) {
     historyClose.addEventListener("click", hideHistoryPanel);
   }
 
+  // Legenda de atalhos: começa recolhida, como no HTML, e o botão alterna entre aberta e fechada (clique, Enter ou Espaço).
+  if (shortcutsToggle) {
+    shortcutsToggle.addEventListener("click", () => setShortcutsOpen(!shortcutsOpen));
+  }
+  setShortcutsOpen(false);
+
+  // A largura do visor muda com a janela (e com o ponto de quebra mobile/desktop): a fonte é recalculada.
+  if (win && typeof win.addEventListener === "function") {
+    win.addEventListener("resize", fitDisplay);
+  }
+
   // Ao passar para o desktop, o histórico volta a ser coluna ao lado: se o painel estava aberto, fecha para
   // não deixar a calculadora inerte.
   if (win && typeof win.matchMedia === "function") {
@@ -85,19 +102,36 @@ function bindUi(doc, win) {
   }
 }
 
-// Classe de tamanho de fonte do visor, pelo número de caracteres do texto.
-function displaySizeClass(text) {
-  return DISPLAY_SIZES.find((size) => text.length <= size.maxLength).className;
+// Escolhe a maior fonte em que o texto cabe em uma linha na largura do visor. Mede o próprio elemento: scrollWidth
+// maior que clientWidth quer dizer que o texto estourou. Se nem 40px cabe, fica em 40px e o CSS corta com reticências.
+function fitDisplay() {
+  if (!display) {
+    return;
+  }
+  for (const className of [null, ...DISPLAY_FONT_CLASSES]) {
+    // Cada passo tem uma só classe de tamanho: tira a do passo anterior antes de pôr a próxima.
+    display.classList.remove(...DISPLAY_FONT_CLASSES);
+    if (className !== null) {
+      display.classList.add(className);
+    }
+    if (display.scrollWidth <= display.clientWidth) {
+      return;
+    }
+  }
 }
 
 // Desenha o visor e os indicadores a partir do estado recebido (quem chama guarda o estado).
 function render(state) {
   if (display) {
     display.textContent = state.current;
-    for (const size of DISPLAY_SIZES) {
-      display.classList.remove(size.className);
-    }
-    display.classList.add(displaySizeClass(state.current));
+    fitDisplay();
+  }
+
+  // Linha de expressão (CALC-11): o texto vem do motor (liveExpression); aqui só se desenha. Escondida quando vazia.
+  if (expressionLine) {
+    const text = liveExpression(state);
+    expressionLine.textContent = text;
+    expressionLine.hidden = text === "";
   }
 
   // Operador destacado (aria-pressed="true", estilizado no CSS): só enquanto o segundo número não começou.
@@ -162,6 +196,17 @@ function showHistoryPanel() {
   }
   if (historyClose) {
     historyClose.focus();
+  }
+}
+
+// Legenda de atalhos: aria-expanded e hidden andam juntos, para o leitor de tela e a árvore de acessibilidade verem o mesmo estado.
+function setShortcutsOpen(open) {
+  shortcutsOpen = open;
+  if (shortcutsToggle) {
+    shortcutsToggle.setAttribute("aria-expanded", String(open));
+  }
+  if (shortcutsBody) {
+    shortcutsBody.hidden = !open;
   }
 }
 
