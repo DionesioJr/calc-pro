@@ -29,7 +29,8 @@
 // e dos atalhos de teclado das funções avançadas (CALC-42: ^ xʸ, p π, ! x!, r MR, c MC, _ M-, e a lista de atalhos na tela),
 // e do botão ⌫ e da tecla Backspace (CALC-65: apaga o último dígito; Erro, resultado e notação científica não mudam),
 // e da memória e da unidade DEG/RAD guardadas entre sessões, com armazenamento indisponível tratado sem erro (CALC-73),
-// e da cópia e colagem do visor (CALC-72: Ctrl+C copia o visor, Ctrl+V cola um número válido e ignora o resto).
+// e da cópia e colagem do visor (CALC-72: Ctrl+C copia o visor, Ctrl+V cola um número válido e ignora o resto),
+// e da linha de expressão acima do visor (CALC-11: a conta em curso, com o mesmo texto do histórico, escondida sem operador).
 // Monta os módulos reais de src/ (start de src/main.js) sobre um DOM mínimo, e aperta
 // os botões pelo mesmo caminho de clique que o navegador usa; o teclado usa o mesmo
 // caminho de keydown.
@@ -193,6 +194,9 @@ function createCalculator({ storage = {} } = {}) {
   memorySubtractElement.dataset = { action: "memory-subtract" };
   const memoryIndicatorElement = createElementMock("span");
   memoryIndicatorElement.hidden = true;
+  // Linha de expressão acima do visor (CALC-11) começa escondida, como no HTML.
+  const expressionLineElement = createElementMock("div");
+  expressionLineElement.hidden = true;
   // x² também fica fora do teclado, na linha da memória, como em index.html.
   const squareElement = createElementMock("button");
   squareElement.dataset = { action: "square" };
@@ -311,6 +315,7 @@ function createCalculator({ storage = {} } = {}) {
     "memory-add": memoryAddElement,
     "memory-subtract": memorySubtractElement,
     "memory-indicator": memoryIndicatorElement,
+    "live-expression": expressionLineElement,
     "square-button": squareElement,
     "log-button": logElement,
     "ln-button": lnElement,
@@ -639,6 +644,8 @@ function createCalculator({ storage = {} } = {}) {
     display: () => display.textContent,
     memoryValue,
     memoryIndicatorHidden: () => memoryIndicatorElement.hidden,
+    // Linha de expressão acima do visor (CALC-11): texto e se está escondida.
+    expressionLine: () => ({ text: expressionLineElement.textContent, hidden: expressionLineElement.hidden }),
     memoryAddFocused: () => memoryAddElement.focused,
     memoryRecallFocused: () => memoryRecallElement.focused,
     memoryClearFocused: () => memoryClearElement.focused,
@@ -677,8 +684,9 @@ describe("CALC-55: ui.js e keyboard.js não fazem conta", () => {
     return ENGINE_NAMES.filter((name) => new RegExp(`\\b${name}\\b`).test(code)).sort();
   }
 
-  test("ui.js usa do motor só o que desenha: ACTIONS, OPEN_PAREN, openDepth e trailingOperator", () => {
-    assert.deepEqual(usedFromEngine(UI_SOURCE), ["ACTIONS", "OPEN_PAREN", "openDepth", "trailingOperator"]);
+  // liveExpression (CALC-11) é o texto da linha de expressão: ui.js só o escreve no elemento, a regra fica no motor.
+  test("ui.js usa do motor só o que desenha: ACTIONS, OPEN_PAREN, liveExpression, openDepth e trailingOperator", () => {
+    assert.deepEqual(usedFromEngine(UI_SOURCE), ["ACTIONS", "OPEN_PAREN", "liveExpression", "openDepth", "trailingOperator"]);
   });
 
   test("keyboard.js usa do motor só o registro de ações e datasetOf", () => {
@@ -2282,6 +2290,189 @@ describe("CALC-66: critérios de aceite do indicador M no display", () => {
   test("no mobile o indicador aparece: a linha de status não encolhe (flex: none) e nenhuma regra do mobile esconde .status ou .memory-indicator", () => {
     assert.match(MOBILE_CSS, /\.status\s*\{\s*flex:\s*none;\s*min-height:\s*var\(--status-height\);\s*\}/);
     assert.doesNotMatch(MOBILE_CSS, /\.(status|memory-indicator)\s*\{[^}]*display:\s*none/);
+  });
+});
+
+// Valor de uma propriedade no bloco CSS de um seletor (ex.: declaration("\\.history-expression", "color") → "#a5a5a5").
+function declaration(selector, property) {
+  const block = CSS_SOURCE.match(new RegExp(`${selector}\\s*\\{([^}]*)\\}`));
+  assert.ok(block, `${selector} precisa de regra no CSS`);
+  const value = block[1].match(new RegExp(`\\b${property}:\\s*([^;]+);`));
+  assert.ok(value, `${selector} precisa de ${property}`);
+  return value[1].trim();
+}
+
+describe("CALC-11: critérios de aceite da linha de expressão acima do visor", () => {
+  test("1: visor em 0 e nenhuma operação: a tela não mostra linha de expressão", () => {
+    const calc = createCalculator({ storage: {} });
+    assert.equal(calc.display(), "0");
+    assert.equal(calc.expressionLine().hidden, true);
+  });
+
+  test("2: 1, 2, 3 sem operador: o visor mostra 123 e não há linha de expressão", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("1", "2", "3");
+    assert.equal(calc.display(), "123");
+    assert.equal(calc.expressionLine().hidden, true);
+  });
+
+  test("3: 123 + 123 sem igual: a linha mostra 123 + 123 e o visor mostra 123", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("1", "2", "3", "+", "1", "2", "3");
+    assert.equal(calc.display(), "123");
+    assert.deepEqual(calc.expressionLine(), { text: "123 + 123", hidden: false });
+  });
+
+  test("4: 2 + 3 × 4 sem igual: a linha mostra 2 + 3 × 4 e o visor mostra 4", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "3", "×", "4");
+    assert.equal(calc.display(), "4");
+    assert.equal(calc.expressionLine().text, "2 + 3 × 4");
+  });
+
+  test("5: (2 + 3 com o parêntese aberto: a linha mostra (2 + 3", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("(", "2", "+", "3");
+    assert.equal(calc.expressionLine().text, "(2 + 3");
+    assert.equal(calc.expressionLine().hidden, false);
+  });
+
+  test("6: 123 + 123 e igual: visor 246, sem linha acima, e o primeiro item do histórico tem 123 + 123 e 246", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("1", "2", "3", "+", "1", "2", "3", "=");
+    assert.equal(calc.display(), "246");
+    assert.equal(calc.expressionLine().hidden, true);
+    assert.deepEqual(calc.historyItemParts(0), { expression: "123 + 123", result: "246", label: "123 + 123 igual a 246, usar no visor" });
+  });
+
+  test("7: 2 + 9 e raiz quadrada do 9: o visor mostra 3 e a linha mostra 2 +", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "9", "√x");
+    assert.equal(calc.display(), "3");
+    assert.equal(calc.expressionLine().text, "2 +");
+  });
+
+  test("8: depois de igual, digitar 5 mostra 5 e nenhuma linha de expressão", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("1", "2", "3", "+", "1", "2", "3", "=", "5");
+    assert.equal(calc.display(), "5");
+    assert.equal(calc.expressionLine().hidden, true);
+  });
+
+  test("9: a linha de expressão tem a mesma fonte e cor da expressão do histórico", () => {
+    assert.equal(declaration("\\.live-expression", "font-size"), declaration("\\.history-expression", "font-size"));
+    assert.equal(declaration("\\.live-expression", "color"), declaration("\\.history-expression", "color"));
+    assert.equal(declaration("\\.live-expression", "font-variant-numeric"), declaration("\\.history-expression", "font-variant-numeric"));
+  });
+
+  test("10: visor em erro com operação: nenhuma linha de expressão aparece", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("5", "÷", "0", "=");
+    assert.equal(calc.display(), "Erro");
+    assert.equal(calc.expressionLine().hidden, true);
+  });
+
+  test("11: operação em andamento com linha visível, cancelada por AC: sem linha e sem item novo no histórico", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("1", "2", "3", "+", "1", "2", "3", "AC");
+    assert.equal(calc.expressionLine().hidden, true);
+    assert.deepEqual(calc.historyItems(), []);
+  });
+});
+
+describe("CALC-11: casos de borda da linha de expressão", () => {
+  test("um grupo fechado sem operador, como (5), não mostra linha", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("(", "5", ")");
+    assert.equal(calc.display(), "5");
+    assert.equal(calc.expressionLine().hidden, true);
+  });
+
+  test("um grupo fechado com operador mostra a expressão do grupo: (2 + 3) sem igual mostra (2 + 3)", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("(", "2", "+", "3", ")");
+    assert.equal(calc.display(), "5");
+    assert.equal(calc.expressionLine().text, "(2 + 3)");
+  });
+
+  test("depois de operador, o visor com 0 não entra na linha: 2 + mostra 2 +", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+");
+    assert.equal(calc.expressionLine().text, "2 +");
+  });
+
+  test("trocar o operador antes do segundo número troca a linha: 2 + × mostra 2 ×", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "×");
+    assert.equal(calc.expressionLine().text, "2 ×");
+  });
+
+  test("o resultado da função entra na linha quando vira operando: 2 + 9 √ e × mostra 2 + 3 ×, e depois 4 mostra 2 + 3 × 4", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "9", "√x", "×");
+    assert.equal(calc.expressionLine().text, "2 + 3 ×");
+    calc.press("4");
+    assert.equal(calc.display(), "4");
+    assert.equal(calc.expressionLine().text, "2 + 3 × 4");
+  });
+
+  test("dígito 0 depois de √ de 0 entra na linha: 2 + 0 √ e depois 0 mostra 2 + 0", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "0", "√x", "0");
+    assert.equal(calc.expressionLine().text, "2 + 0");
+  });
+
+  test("+/- depois de uma função mantém o número da função fora da linha: 2 + 9 √ +/- mostra 2 +", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "9", "√x", "+/-");
+    assert.equal(calc.display(), "-3");
+    assert.equal(calc.expressionLine().text, "2 +");
+  });
+
+  test("+/- num número digitado mantém o número na linha: 2 + 3 +/- mostra 2 + -3", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "3", "+/-");
+    assert.equal(calc.expressionLine().text, "2 + -3");
+  });
+
+  test("⌫ sem número editável não apaga a marca da função: 2 + 9 √ ⌫ continua mostrando 2 +", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "9", "√x");
+    calc.press("⌫");
+    assert.equal(calc.display(), "3");
+    assert.equal(calc.expressionLine().text, "2 +");
+  });
+
+  test("M+ depois de uma função não mexe na linha: 2 + 9 √ e M+ continua mostrando 2 +", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "9", "√x", "M+");
+    assert.equal(calc.expressionLine().text, "2 +");
+  });
+
+  test("MR como operando aparece na linha: com 5 na memória, 2 + MR mostra 2 + 5", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("5", "M+", "AC", "2", "+", "MR");
+    assert.equal(calc.expressionLine().text, "2 + 5");
+  });
+
+  test("% com soma pendente usa a função: 2 + 10 % mostra 0.2 no visor e 2 + na linha (o 0.2 não entra na linha)", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("2", "+", "10", "%");
+    assert.equal(calc.display(), "0.2");
+    assert.equal(calc.expressionLine().text, "2 +");
+  });
+
+  test("⌫ que zera o número em edição mostra o 0 como operando: 12 + 3 ⌫ mostra 12 + 0", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("1", "2", "+", "3", "⌫");
+    assert.equal(calc.display(), "0");
+    assert.equal(calc.expressionLine().text, "12 + 0");
+  });
+
+  test("a linha de expressão fica fora da região aria-live do visor e antes dele no HTML", () => {
+    assert.match(HTML_SOURCE, /<div id="live-expression" class="live-expression" hidden><\/div>/);
+    assert.ok(HTML_SOURCE.indexOf('id="live-expression"') < HTML_SOURCE.indexOf('id="display"'));
+    assert.doesNotMatch(HTML_SOURCE, /id="live-expression"[^>]*aria-live/);
   });
 });
 
