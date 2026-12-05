@@ -48,9 +48,9 @@ function carregarScripts(arquivos, nomes) {
   const codigo = arquivos.map((arquivo) => fs.readFileSync(path.join(ROOT, "src", arquivo), "utf8")).join("\n;\n");
   return new Function(`${codigo}\nreturn { ${nomes.join(", ")} };`)();
 }
-const { start, fillKeypadMarkup } = carregarScripts(
+const { start, fillKeypadMarkup, handleButton } = carregarScripts(
   ["calculator.js", "history.js", "keypad.js", "ui.js", "keyboard.js", "main.js"],
-  ["start", "fillKeypadMarkup"],
+  ["start", "fillKeypadMarkup", "handleButton"],
 );
 // HTML final: index.html com a linha de funções e o teclado gerados a partir do registro ACTIONS (CALC-59).
 const HTML_SOURCE = fillKeypadMarkup(fs.readFileSync(path.join(ROOT, "index.html"), "utf8"));
@@ -5262,12 +5262,59 @@ function sequenciaDe(calc, rotulos) {
   return texto;
 }
 
+// Os 40 botões do teclado (funções e teclado numérico), na ordem do documento, em qualquer largura.
+function todosOsBotoes(calc) {
+  return [...botoesDescendentes(calc.scientific), ...botoesDescendentes(calc.keypad)];
+}
+
+// Clica em cada um dos 40 botões e confere que o efeito é o da própria ação do botão: o motor (handleButton) aplicado
+// ao data-* dele, a partir do estado antes do clique. Antes de cada clique o visor vira "2", para que uma ação aplicada
+// duas vezes apareça (x² de 2 dá 4, não 16). Se o clique não acionar a ação do botão, ou acionar duas vezes, o teste falha.
+function confereCadaBotao(calc) {
+  const botoes = todosOsBotoes(calc);
+  assert.equal(botoes.length, 40);
+  for (const botao of botoes) {
+    sequenciaDe(calc, ["AC", "2"]);
+    const { state: esperado } = handleButton(calc.app.getState(), botao.dataset);
+    botao.click();
+    const depois = calc.app.getState();
+    assert.deepEqual(
+      { current: depois.current, memory: depois.memory, angleUnit: depois.angleUnit },
+      { current: esperado.current, memory: esperado.memory, angleUnit: esperado.angleUnit },
+      `botão ${botao.textContent}`,
+    );
+  }
+}
+
+// A ordem do DOM confere com a largura: visual (com o .keypad reunido) a partir de 768px, e a de index.html abaixo.
+function confereOrdemDaLargura(calc, largura) {
+  const original = painelDoHtml(HTML_SOURCE);
+  if (largura >= 768) {
+    assert.deepEqual(rotulos(botoesDescendentes(calc.keypad)), LINHAS_VISUAIS.flat(), `largura ${largura}`);
+  } else {
+    assert.deepEqual(
+      rotulos(botoesDescendentes(calc.scientific)),
+      rotulos(botoesDescendentes(original.scientific)),
+      `largura ${largura}`,
+    );
+    assert.deepEqual(
+      rotulos(botoesDescendentes(calc.keypad)),
+      rotulos(botoesDescendentes(original.keypad)),
+      `largura ${largura}`,
+    );
+  }
+}
+
 describe("CALC-19: ordem de tabulação do teclado no desktop", () => {
   test("a partir de 768px, a ordem do DOM dos botões compara com a ordem derivada das posições: de cima para baixo e, na linha, da esquerda para a direita", () => {
     const calc = montarCalculadoraNaLargura(768);
     const ordemDoDom = rotulos(botoesDescendentes(calc.keypad));
     const ordemPelaGrade = botoesDescendentes(calc.keypad)
-      .map((botao) => ({ rotulo: botao.textContent, linha: Number(botao.style.gridRow), coluna: parseInt(botao.style.gridColumn, 10) }))
+      .map((botao) => ({
+        rotulo: botao.textContent,
+        linha: Number(botao.style.gridRow),
+        coluna: parseInt(botao.style.gridColumn, 10),
+      }))
       .sort((a, b) => a.linha - b.linha || a.coluna - b.coluna)
       .map((item) => item.rotulo);
     assert.deepEqual(ordemDoDom, LINHAS_VISUAIS.flat());
@@ -5310,18 +5357,17 @@ describe("CALC-19: ordem de tabulação do teclado no desktop", () => {
     assert.deepEqual(rotulos(botoesDescendentes(calc.keypad)), LINHAS_VISUAIS.flat());
   });
 
-  test("cada botão aciona a sua própria função no desktop e no mobile; a função de grade não aciona duas vezes (2, x² dá 4, não 16)", () => {
+  test("ao cruzar 768px nos dois sentidos, cada um dos 40 botões aciona a sua própria ação, com a ordem do Tab da largura atual", () => {
     const calc = montarCalculadoraNaLargura(500);
-    assert.equal(sequenciaDe(calc, ["7", "+", "3", "="]), "10");
-    assert.equal(sequenciaDe(calc, ["AC", "3", "x²"]), "9");
-    assert.equal(sequenciaDe(calc, ["AC", "2", "x²"]), "4");
-    calc.mudarLargura(800);
-    assert.equal(sequenciaDe(calc, ["AC", "7", "+", "3", "="]), "10");
-    assert.equal(sequenciaDe(calc, ["AC", "3", "x²"]), "9");
-    assert.equal(sequenciaDe(calc, ["AC", "2", "x²"]), "4");
+    // Sobe e desce o corte várias vezes: 500 → 800 → 700 → 1024 → 767 → 768 → 600.
+    for (const largura of [500, 800, 700, 1024, 767, 768, 600]) {
+      calc.mudarLargura(largura);
+      confereOrdemDaLargura(calc, largura);
+      confereCadaBotao(calc);
+    }
   });
 
-  test("nenhum botão do teclado usa tabindex positivo: index.html, keypad.js e main.js não têm tabindex 1 ou maior", () => {
+  test("nenhum botão do teclado usa tabindex positivo: no código-fonte e em cada um dos 40 botões montados, no desktop e no mobile", () => {
     const fontes = [
       HTML_SOURCE,
       fs.readFileSync(path.join(ROOT, "src", "keypad.js"), "utf8"),
@@ -5329,6 +5375,13 @@ describe("CALC-19: ordem de tabulação do teclado no desktop", () => {
     ].join("\n");
     assert.doesNotMatch(fontes, /tabindex=["']?[1-9]/i);
     assert.doesNotMatch(fontes, /tabIndex\s*=\s*[1-9]/);
+    for (const largura of [500, 800]) {
+      const calc = montarCalculadoraNaLargura(largura);
+      for (const botao of todosOsBotoes(calc)) {
+        const tabindex = botao.getAttribute("tabindex");
+        assert.ok(tabindex === null || Number(tabindex) <= 0, `botão ${botao.textContent} na largura ${largura}`);
+      }
+    }
   });
 
   test("o teclado vira uma grade de 7 colunas só no desktop: 3 colunas científicas e 4 básicas, no mesmo lado dos botões", () => {
