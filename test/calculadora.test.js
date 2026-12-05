@@ -1955,10 +1955,22 @@ describe("CALC-20: critérios de aceite do histórico reformulado", () => {
 });
 
 describe("CALC-20: casos de borda do histórico reformulado", () => {
-  test("o botão Limpar aparece mesmo quando o histórico é carregado vazio, com dado corrompido (CALC-24)", () => {
+  test("o botão Limpar não é escondido pelo JS quando o histórico é carregado vazio, com dado corrompido (CALC-24)", () => {
     const calc = createCalculator({ storage: { [HISTORY_KEY]: "{não é json" } });
     assert.equal(calc.historyActionsHidden(), false);
     assert.equal(calc.clearButtonHidden(), false);
+  });
+
+  test("abaixo de 1024px (mobile e uma coluna), o bloco Limpar some com histórico vazio: regra de CSS ligada à lista hidden (CALC-24)", () => {
+    const bloco = CSS_FILES[3].match(/@media \(max-width: 1023px\) \{([\s\S]*?)\n\}/);
+    assert.ok(bloco, "precisa existir o bloco @media (max-width: 1023px) em historico.css");
+    assert.match(bloco[1], /\.history-list\[hidden\]\s*~\s*\.history-actions\s*\{\s*display:\s*none;\s*\}/);
+  });
+
+  test("a regra que esconde o bloco Limpar não aparece no bloco de desktop (a partir de 1024px): ali ele fica à vista (CALC-24)", () => {
+    const desktop = CSS_FILES[3].match(/@media \(min-width: 1024px\) \{([\s\S]*?)\n\}/);
+    assert.ok(desktop, "precisa existir o bloco @media (min-width: 1024px) em historico.css");
+    assert.doesNotMatch(desktop[1], /\.history-list\[hidden\]\s*~\s*\.history-actions/);
   });
 
   test("itens sem o separador ' = ' não entram no histórico ao carregar: texto solto é descartado e não vira resultado vazio", () => {

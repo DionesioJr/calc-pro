@@ -150,6 +150,14 @@
   display: none;
 }
 
+/* Histórico vazio (lista hidden): o bloco Limpar some abaixo de 1024px (mobile e uma coluna só, como antes do CALC-24).
+ * No desktop, a partir de 1024px, ele fica sempre à vista no fim da coluna. */
+@media (max-width: 1023px) {
+  .history-list[hidden] ~ .history-actions {
+    display: none;
+  }
+}
+
 /* Ação secundária: contorno cinza, sem preenchimento, menor que os botões da calculadora. */
 .history-clear,
 .history-cancel {
