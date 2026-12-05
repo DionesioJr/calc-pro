@@ -670,3 +670,73 @@
     display: none;
   }
 }
+
+/* Desktop (768px ou mais), CALC-16: uma grade de 7 colunas com as duas colunas de teclas, para o bloco científico e o numérico
+   terminarem na mesma linha. Colunas 1 a 3 = científico; colunas 4 a 7 = numérico; linha 1 = só memória.
+   Cada tecla recebe a posição pelo seu data-action ou data-value, não pela ordem no DOM, que segue igual.
+   A ordem de tabulação continua a do DOM (aceita na ficha; correção na CALC-19). Decisão em docs/adr/0001-teclado-desktop-por-grade-css.md. */
+@media (min-width: 768px) {
+  .panel {
+    display: grid;
+    grid-template-columns: repeat(7, var(--cell));
+    grid-auto-rows: var(--cell);
+    gap: var(--gap);
+  }
+
+  /* Os dois contêineres saem da caixa: as teclas viram itens diretos da grade .panel. */
+  .scientific,
+  .keypad {
+    display: contents;
+  }
+
+  /* Teclas científicas numa célula de 44px: sem o padding lateral das pílulas do mobile, para o rótulo não passar da borda. */
+  .scientific > button {
+    padding: 0;
+  }
+
+  /* Memória: linha 1, colunas 4 a 7 (acima do numérico). */
+  [data-action="memory-clear"] { grid-area: 1 / 4; }
+  [data-action="memory-recall"] { grid-area: 1 / 5; }
+  [data-action="memory-add"] { grid-area: 1 / 6; }
+  [data-action="memory-subtract"] { grid-area: 1 / 7; }
+
+  /* Científico: colunas 1 a 3. */
+  [data-action="square"] { grid-area: 2 / 1; }
+  [data-action="log"] { grid-area: 2 / 2; }
+  [data-action="ln"] { grid-area: 2 / 3; }
+  [data-action="sine"] { grid-area: 3 / 1; }
+  [data-action="cos"] { grid-area: 3 / 2; }
+  [data-action="tan"] { grid-area: 3 / 3; }
+  [data-action="power"] { grid-area: 4 / 1; }
+  [data-action="pi"] { grid-area: 4 / 2; }
+  [data-action="euler"] { grid-area: 4 / 3; }
+  [data-action="exp"] { grid-area: 5 / 1; }
+  [data-action="inverse"] { grid-area: 5 / 2; }
+  [data-action="factorial"] { grid-area: 6 / 1; }
+  [data-action="open-paren"] { grid-area: 6 / 2; }
+  [data-action="close-paren"] { grid-area: 6 / 3; }
+  [data-action="sqrt"] { grid-area: 7 / 1; }
+  [data-action="ans"] { grid-area: 7 / 2; }
+
+  /* Numérico: colunas 4 a 7. O 0 ocupa as colunas 4 e 5 da linha 6 (sobrescreve o span 2 de .btn-zero). */
+  [data-action="all-clear"] { grid-area: 2 / 4; }
+  [data-action="toggle-sign"] { grid-area: 2 / 5; }
+  [data-action="percent"] { grid-area: 2 / 6; }
+  [data-action="divide"] { grid-area: 2 / 7; }
+  [data-value="7"] { grid-area: 3 / 4; }
+  [data-value="8"] { grid-area: 3 / 5; }
+  [data-value="9"] { grid-area: 3 / 6; }
+  [data-action="multiply"] { grid-area: 3 / 7; }
+  [data-value="4"] { grid-area: 4 / 4; }
+  [data-value="5"] { grid-area: 4 / 5; }
+  [data-value="6"] { grid-area: 4 / 6; }
+  [data-action="subtract"] { grid-area: 4 / 7; }
+  [data-value="1"] { grid-area: 5 / 4; }
+  [data-value="2"] { grid-area: 5 / 5; }
+  [data-value="3"] { grid-area: 5 / 6; }
+  [data-action="add"] { grid-area: 5 / 7; }
+  [data-value="0"] { grid-area: 6 / 4 / 7 / 6; }
+  [data-value="."] { grid-area: 6 / 6; }
+  [data-action="equals"] { grid-area: 7 / 6; }
+  [data-action="backspace"] { grid-area: 7 / 7; }
+}

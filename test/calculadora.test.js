@@ -3,7 +3,7 @@
 // Testes da entrada de dígitos e ponto decimal (CALC-4), da lógica de operações (CALC-5),
 // de AC/+/-/% (CALC-6), do teclado físico (CALC-8), de erro, limite de dígitos,
 // arredondamento e tamanho da fonte (CALC-7), do feedback visual dos botões (CALC-9),
-// do limite de 2^53 para resultados (CALC-16), do histórico de cálculos no localStorage (CALC-19),
+// do limite de 2^53 para resultados e do layout desktop do teclado em grade de 7 colunas (CALC-16), do histórico de cálculos no localStorage (CALC-19),
 // do painel de histórico reformulado (CALC-20: itens tocáveis, confirmação ao limpar),
 // e do layout mobile com o painel do histórico em tela cheia (CALC-21),
 // e do botão M+ com o indicador de memória (CALC-22),
@@ -3457,6 +3457,113 @@ describe("CALC-23: teclado, foco e estrutura do M-", () => {
   test("a grade científica tem 3 colunas do mesmo lado dos botões do teclado, à esquerda dele: .scientific antes de .keypad no DOM", () => {
     assert.match(CSS_SOURCE, /\.scientific\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*var\(--cell\)\);[^}]*\}/);
     assert.match(HTML_SOURCE, /<div class="panel">\s*<div class="scientific">[\s\S]*?<\/div>\s*<div class="keypad">/);
+  });
+});
+
+describe("CALC-16: layout do teclado desktop em grade de 7 colunas", () => {
+  // Posição de cada tecla no desktop: regra `[data-action="x"]` ou `[data-value="x"]` com grid-area (linha / coluna, ou linha / coluna / linha-fim / coluna-fim).
+  const REGRA_DESKTOP = /\[data-(?:action|value)="([^"]+)"\]\s*\{\s*grid-area:\s*([\d\s/]+);/g;
+  const POSICOES = new Map(
+    [...CSS_DESKTOP.matchAll(REGRA_DESKTOP)].map(([, chave, area]) => {
+      const [linha, coluna, linhaFim, colunaFim] = area.split("/").map((n) => Number(n.trim()));
+      return [chave, { linha, coluna, linhaFim: linhaFim ?? linha + 1, colunaFim: colunaFim ?? coluna + 1 }];
+    }),
+  );
+  // Teclas de cada bloco no HTML gerado: científico (de .scientific até .keypad) e numérico (de .keypad até a lista de atalhos).
+  const chavesDoTrecho = (trecho) =>
+    [...trecho.matchAll(/<button [^>]*?data-(?:action|value)="([^"]+)"/g)].map((m) => m[1]);
+  const CIENTIFICO = chavesDoTrecho(
+    HTML_SOURCE.slice(HTML_SOURCE.indexOf('<div class="scientific">'), HTML_SOURCE.indexOf('<div class="keypad">')),
+  );
+  const NUMERICO = chavesDoTrecho(
+    HTML_SOURCE.slice(HTML_SOURCE.indexOf('<div class="keypad">'), HTML_SOURCE.indexOf('<section class="shortcuts"')),
+  );
+  const TODAS = [...CIENTIFICO, ...NUMERICO];
+  // Células (linha,coluna) que uma tecla ocupa.
+  function celulas(pos) {
+    const lista = [];
+    for (let linha = pos.linha; linha < pos.linhaFim; linha += 1) {
+      for (let coluna = pos.coluna; coluna < pos.colunaFim; coluna += 1) {
+        lista.push(`${linha},${coluna}`);
+      }
+    }
+    return lista;
+  }
+
+  test("as 40 teclas (20 científicas e 20 numéricas) têm posição, dentro das 7 colunas e sem célula repetida", () => {
+    assert.equal(CIENTIFICO.length, 20);
+    assert.equal(NUMERICO.length, 20);
+    const ocupadas = new Set();
+    for (const chave of TODAS) {
+      const pos = POSICOES.get(chave);
+      assert.ok(pos, `${chave} sem posição no desktop`);
+      assert.ok(pos.coluna >= 1 && pos.colunaFim <= 8, `${chave} fora das 7 colunas`);
+      for (const celula of celulas(pos)) {
+        assert.ok(!ocupadas.has(celula), `${chave} ocupa a célula ${celula}, que já está em uso`);
+        ocupadas.add(celula);
+      }
+    }
+  });
+
+  test("o bloco científico e o numérico terminam na mesma linha (a 7): a última linha tem o mesmo topo e a mesma base", () => {
+    const ultimaLinha = (chaves) => Math.max(...chaves.map((chave) => POSICOES.get(chave).linhaFim - 1));
+    assert.equal(ultimaLinha(CIENTIFICO), 7);
+    assert.equal(ultimaLinha(NUMERICO), 7);
+  });
+
+  test("nenhuma linha do desktop tem uma tecla só: cada uma das 7 linhas tem pelo menos duas", () => {
+    for (let linha = 1; linha <= 7; linha += 1) {
+      const teclas = TODAS.filter((chave) => {
+        const pos = POSICOES.get(chave);
+        return pos.linha <= linha && linha < pos.linhaFim;
+      });
+      assert.ok(teclas.length >= 2, `linha ${linha} tem ${teclas.length} tecla(s)`);
+    }
+  });
+
+  test("( e ) ficam na mesma linha, lado a lado, com ( antes de )", () => {
+    const abre = POSICOES.get("open-paren");
+    const fecha = POSICOES.get("close-paren");
+    assert.equal(fecha.linha, abre.linha);
+    assert.equal(fecha.coluna, abre.coluna + 1);
+  });
+
+  test("MC, MR, M+ e M- ficam na mesma linha, e nenhuma outra tecla ocupa essa linha", () => {
+    const memoria = ["memory-clear", "memory-recall", "memory-add", "memory-subtract"].map((c) => POSICOES.get(c));
+    const linha = memoria[0].linha;
+    assert.ok(memoria.every((pos) => pos.linha === linha && pos.linhaFim === linha + 1));
+    const outras = TODAS.filter((chave) => !chave.startsWith("memory-") && POSICOES.get(chave).linha === linha);
+    assert.deepEqual(outras, []);
+  });
+
+  test("o 0 ocupa duas colunas (4 e 5) na linha 6, e o . fica ao lado dele", () => {
+    const zero = POSICOES.get("0");
+    assert.equal(zero.linha, 6);
+    assert.equal(zero.coluna, 4);
+    assert.equal(zero.colunaFim, 6);
+    assert.equal(POSICOES.get(".").coluna, 6);
+    assert.equal(POSICOES.get(".").linha, 6);
+  });
+
+  test("as regras da grade de 7 colunas estão só no bloco de 768px: o CSS base (mobile) não tem grid-area nem display: contents", () => {
+    assert.doesNotMatch(CSS_BASE, /grid-area|display:\s*contents/);
+    assert.match(CSS_DESKTOP, /\.panel\s*\{[^}]*display:\s*grid;[^}]*repeat\(7,\s*var\(--cell\)\)/);
+    assert.match(CSS_DESKTOP, /\.scientific > button\s*\{\s*padding:\s*0;/);
+  });
+
+  test("o ADR 0001 existe e registra a limitação de tabulação, com o follow-up CALC-19", () => {
+    const adr = path.join(ROOT, "docs", "adr", "0001-teclado-desktop-por-grade-css.md");
+    assert.ok(fs.existsSync(adr), "precisa existir docs/adr/0001-teclado-desktop-por-grade-css.md");
+    const texto = fs.readFileSync(adr, "utf8");
+    assert.match(texto, /tabulação/);
+    assert.match(texto, /segue o DOM/);
+    assert.match(texto, /CALC-19/);
+  });
+
+  test("o topo de src/keypad.js não afirma que a ordem na tela é a de tabulação no desktop, e aponta para o ADR", () => {
+    const topo = fs.readFileSync(path.join(ROOT, "src", "keypad.js"), "utf8").split("\n").slice(0, 4).join("\n");
+    assert.doesNotMatch(topo, /ordem na tela \(que é a ordem de tabulação\)/);
+    assert.match(topo, /docs\/adr\/0001-teclado-desktop-por-grade-css\.md/);
   });
 });
 
