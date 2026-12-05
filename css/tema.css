@@ -75,7 +75,8 @@ body {
     justify-items: center;
     align-items: start;
     row-gap: 1.5rem;
-    max-width: 1200px;
+    /* Teto do conjunto: 1200px em telas até 2000px; acima disso, 60% da viewport (ficha CALC-9). */
+    max-width: max(1200px, 60vw);
   }
 
   .calculator {
@@ -84,7 +85,7 @@ body {
 }
 
 /* A partir de 1024px: calculadora no centro exato, na coluna do meio; o histórico ocupa a coluna da direita
- * (posição em historico.css). O conjunto para em 1200px, e as laterais voltam a ser fundo. */
+ * (posição em historico.css). O conjunto cresce até o teto de max(1200px, 60vw) definido no bloco de 768px. */
 @media (min-width: 1024px) {
   .layout {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);

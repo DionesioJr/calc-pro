@@ -5082,15 +5082,15 @@ describe("CALC-72: casos de borda de copiar e colar o visor", () => {
 });
 
 describe("CALC-9: critérios de aceite do aproveitamento da tela desktop", () => {
-  // Blocos de tema.css: 768px a 1023px (uma coluna) e a partir de 1024px (três colunas, com teto de 1200px).
+  // Blocos de tema.css: 768px a 1023px (uma coluna, com teto max(1200px, 60vw)) e a partir de 1024px (três colunas).
   const TEMA = CSS_FILES[0];
   const HISTORICO = CSS_FILES[3];
   const BLOCO_768 = TEMA.split("@media (min-width: 768px)")[1].split("@media (min-width: 1024px)")[0];
   const BLOCO_1024 = TEMA.split("@media (min-width: 1024px)")[1].split("@media (max-width: 767px)")[0];
   const HISTORICO_768 = HISTORICO.split("@media (min-width: 768px)")[1].split("@media (min-width: 1024px)")[0];
 
-  test("a partir de 1440px o conjunto tem max-width de 1200px: em 1920px são 62,5% da tela, acima dos 60% pedidos", () => {
-    assert.match(BLOCO_768, /\.layout\s*\{[^}]*max-width:\s*1200px;[^}]*\}/);
+  test("a partir de 1440px o conjunto tem max-width de max(1200px, 60vw): 1200px até 2000px e 60% da viewport acima disso", () => {
+    assert.match(BLOCO_768, /\.layout\s*\{[^}]*max-width:\s*max\(1200px,\s*60vw\);[^}]*\}/);
   });
 
   test("entre 768px e 1023px o conjunto fica em uma coluna só: calculadora em cima e histórico embaixo", () => {
@@ -5105,7 +5105,7 @@ describe("CALC-9: critérios de aceite do aproveitamento da tela desktop", () =>
     assert.match(HISTORICO.split("@media (min-width: 1024px)")[1], /\.history\s*\{[^}]*grid-column:\s*3;[^}]*\}/);
   });
 
-  test("abaixo de 768px (mobile) o teto de 1200px não se aplica: o .layout do mobile não tem max-width", () => {
-    assert.doesNotMatch(MOBILE_CSS, /max-width:\s*1200px/);
+  test("abaixo de 768px (mobile) o teto de max(1200px, 60vw) não se aplica: o .layout do mobile não tem max-width", () => {
+    assert.doesNotMatch(MOBILE_CSS, /max-width:\s*max\(1200px/);
   });
 });
