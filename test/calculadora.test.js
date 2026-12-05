@@ -5578,5 +5578,5 @@ describe("CALC-9: critérios de aceite do aproveitamento da tela desktop", () =>
 
   test("abaixo de 768px (mobile) o teto de max(1200px, 60vw) não se aplica: o .layout do mobile não tem max-width", () => {
     assert.doesNotMatch(MOBILE_CSS, /max-width:\s*max\(1200px/);
->  });
+  });
 });
