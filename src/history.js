@@ -12,6 +12,7 @@ let docRef = null;
 let onRecall = () => {};
 let historyList = null;
 let historyEmpty = null;
+let historyActions = null;
 let historyClear = null;
 let historyConfirm = null;
 let historyCancel = null;
@@ -25,6 +26,7 @@ function bindHistory(doc, storageObject, onUseItem) {
   onRecall = onUseItem;
   historyList = doc.getElementById("history-list");
   historyEmpty = doc.getElementById("history-empty");
+  historyActions = doc.getElementById("history-actions");
   historyClear = doc.getElementById("history-clear");
   historyConfirm = doc.getElementById("history-confirm");
   historyCancel = doc.getElementById("history-cancel");
@@ -114,6 +116,10 @@ function renderHistory() {
   historyList.replaceChildren(...items);
   historyList.hidden = items.length === 0;
   historyEmpty.hidden = items.length > 0;
+  // Sem nenhum cálculo, o bloco Limpar fica escondido; no desktop o CSS (historico.css, a partir de 1024px) o mostra.
+  if (historyActions) {
+    historyActions.hidden = items.length === 0;
+  }
 }
 
 // Grava um cálculo no fim do histórico e redesenha a lista. Chamado pela calculadora ao fechar uma conta ou função.

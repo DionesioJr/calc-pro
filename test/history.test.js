@@ -107,11 +107,11 @@ describe("CALC-54: carregamento do histórico a partir do storage falso", () => 
     assert.deepEqual(mount(storage).items(), ["2 × 3 = 6", "1 + 1 = 2"]);
   });
 
-  test("sem nada salvo, mostra a mensagem de vazio e esconde a lista; o botão Limpar continua visível (CALC-24)", () => {
+  test("sem nada salvo, mostra a mensagem de vazio, esconde a lista e o bloco Limpar", () => {
     const { els } = mount(createFakeStorage());
     assert.equal(els["history-empty"].hidden, false);
     assert.equal(els["history-list"].hidden, true);
-    assert.equal(els["history-actions"].hidden, false);
+    assert.equal(els["history-actions"].hidden, true);
     assert.equal(els["history-clear"].hidden, false);
   });
 

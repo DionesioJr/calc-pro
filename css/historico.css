@@ -150,11 +150,12 @@
   display: none;
 }
 
-/* Histórico vazio (lista hidden): o bloco Limpar some abaixo de 1024px (mobile e uma coluna só, como antes do CALC-24).
- * No desktop, a partir de 1024px, ele fica sempre à vista no fim da coluna. */
-@media (max-width: 1023px) {
-  .history-list[hidden] ~ .history-actions {
-    display: none;
+/* Histórico vazio: o JS põe hidden no bloco Limpar (como antes do CALC-24), e abaixo de 1024px ele continua escondido.
+ * A partir de 1024px, na coluna da direita, o bloco fica sempre à vista, mesmo sem cálculos (CALC-24).
+ * Vem depois da regra [hidden] acima para vencer a cascata de mesma especificidade. */
+@media (min-width: 1024px) {
+  .history-actions[hidden] {
+    display: flex;
   }
 }
 

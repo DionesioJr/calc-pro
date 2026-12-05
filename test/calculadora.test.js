@@ -1580,10 +1580,10 @@ describe("CALC-18: cores de fundo da página e da calculadora", () => {
     assert.match(CSS_SOURCE, /\.calculator\s*\{[^}]*background:\s*#000000;[^}]*\}/);
   });
 
-  // Cada atalho de teclado da legenda tem de dar o mesmo resultado que o botão correspondente (CALC-18, refeito na CALC-24
-  // sem clicar em nada para abrir a legenda, que agora fica sempre visível). EXP (E) não entra aqui: o harness não tem
-  // elemento do botão EXP, e "e" é a constante de Euler, outra tecla.
-  test("cada um dos oito atalhos com botão dá o mesmo resultado que o botão: 2, atalho, 3, = (CALC-24)", () => {
+  // Cada atalho da legenda tem de dar o mesmo resultado que o botão correspondente. A legenda agora fica sempre aberta
+  // (CALC-24), então o teste não clica em nada antes de digitar. EXP (E) não tem botão no harness: ele é conferido pelo
+  // próprio resultado, 2 E 3 = 2000 (mesmo padrão de 1 EXP 3 nos testes de EXP).
+  test("cada um dos nove atalhos dá o mesmo resultado que o botão: 2, atalho, 3, =", () => {
     const pares = [
       ["(", "("],
       ["^", "xʸ"],
@@ -1599,9 +1599,6 @@ describe("CALC-18: cores de fundo da página e da calculadora", () => {
       const porBotao = createCalculator({ storage: {} }).press("2", botao, "3", "=");
       assert.equal(porTecla, porBotao, `atalho ${tecla} contra o botão ${botao}`);
     }
-  });
-
-  test("o nono atalho, E, abre o expoente de EXP: 2, E, 3, = resulta em 2000 (CALC-24)", () => {
     assert.equal(createCalculator({ storage: {} }).type("2", "E", "3", "="), "2000");
   });
 });
@@ -1896,9 +1893,9 @@ describe("CALC-20: critérios de aceite do histórico reformulado", () => {
     assert.equal(calc.display(), "5");
   });
 
-  test("o botão Limpar fica sempre à vista, mesmo sem cálculos (CALC-24)", () => {
+  test("o bloco Limpar fica escondido sem cálculos e aparece com o primeiro cálculo", () => {
     const calc = createCalculator({ storage: {} });
-    assert.equal(calc.historyActionsHidden(), false);
+    assert.equal(calc.historyActionsHidden(), true);
     assert.equal(calc.clearButtonHidden(), false);
     calc.press("2", "+", "3", "=");
     assert.equal(calc.historyActionsHidden(), false);
@@ -1940,37 +1937,33 @@ describe("CALC-20: critérios de aceite do histórico reformulado", () => {
     calc.clickClear();
     assert.deepEqual(calc.historyItems(), []);
     assert.equal(HISTORY_KEY in storage, false);
-    assert.equal(calc.historyActionsHidden(), false);
+    assert.equal(calc.historyActionsHidden(), true);
     assert.equal(calc.emptyMessageFocused(), true);
   });
 
-  test("depois de Apagar a confirmação some, e o botão Limpar volta visível e habilitado, mesmo com o histórico vazio (CALC-24)", () => {
+  test("depois de Apagar a confirmação some, e o bloco Limpar volta a ficar escondido com o histórico vazio", () => {
     const calc = createCalculator({ storage: {} });
     calc.press("2", "+", "3", "=");
     calc.clickClear();
     assert.equal(calc.confirmHidden(), true);
     assert.equal(calc.clearButtonHidden(), false);
-    assert.equal(calc.historyActionsHidden(), false);
+    assert.equal(calc.historyActionsHidden(), true);
   });
 });
 
 describe("CALC-20: casos de borda do histórico reformulado", () => {
-  test("o botão Limpar não é escondido pelo JS quando o histórico é carregado vazio, com dado corrompido (CALC-24)", () => {
+  test("dado corrompido carregado como histórico vazio: o bloco Limpar fica escondido", () => {
     const calc = createCalculator({ storage: { [HISTORY_KEY]: "{não é json" } });
-    assert.equal(calc.historyActionsHidden(), false);
+    assert.equal(calc.historyActionsHidden(), true);
     assert.equal(calc.clearButtonHidden(), false);
   });
 
-  test("abaixo de 1024px (mobile e uma coluna), o bloco Limpar some com histórico vazio: regra de CSS ligada à lista hidden (CALC-24)", () => {
-    const bloco = CSS_FILES[3].match(/@media \(max-width: 1023px\) \{([\s\S]*?)\n\}/);
-    assert.ok(bloco, "precisa existir o bloco @media (max-width: 1023px) em historico.css");
-    assert.match(bloco[1], /\.history-list\[hidden\]\s*~\s*\.history-actions\s*\{\s*display:\s*none;\s*\}/);
+  test("a partir de 1024px, o bloco Limpar aparece mesmo com histórico vazio: regra desktop para .history-actions[hidden] (CALC-24)", () => {
+    assert.match(CSS_FILES[3], /@media \(min-width: 1024px\) \{\s*\.history-actions\[hidden\]\s*\{\s*display:\s*flex;\s*\}\s*\}/);
   });
 
-  test("a regra que esconde o bloco Limpar não aparece no bloco de desktop (a partir de 1024px): ali ele fica à vista (CALC-24)", () => {
-    const desktop = CSS_FILES[3].match(/@media \(min-width: 1024px\) \{([\s\S]*?)\n\}/);
-    assert.ok(desktop, "precisa existir o bloco @media (min-width: 1024px) em historico.css");
-    assert.doesNotMatch(desktop[1], /\.history-list\[hidden\]\s*~\s*\.history-actions/);
+  test("abaixo de 1024px o bloco Limpar não tem regra própria: segue o hidden do JS, como antes do CALC-24", () => {
+    assert.doesNotMatch(CSS_FILES[3], /\.history-list\[hidden\]\s*~\s*\.history-actions/);
   });
 
   test("itens sem o separador ' = ' não entram no histórico ao carregar: texto solto é descartado e não vira resultado vazio", () => {
@@ -4316,9 +4309,9 @@ describe("CALC-24: legenda de atalhos fixa e sempre aberta", () => {
     assert.match(CSS_SOURCE, /\.shortcuts\s*\{[^}]*color:\s*#a5a5a5;[^}]*\}/);
   });
 
-  test("o bloco do botão Limpar começa visível no HTML e o histórico não o esconde mais", () => {
-    assert.match(HTML_SOURCE, /<div id="history-actions" class="history-actions">/);
-    assert.doesNotMatch(HISTORY_JS, /historyActions\.hidden/);
+  test("o bloco do botão Limpar começa escondido no HTML e o JS o esconde só com histórico vazio (desktop mostra pelo CSS)", () => {
+    assert.match(HTML_SOURCE, /<div id="history-actions" class="history-actions" hidden>/);
+    assert.match(HISTORY_JS, /historyActions\.hidden = items\.length === 0;/);
   });
 
   test("o bloco do botão Limpar não encolhe e fica no fim da coluna, com a lista rolando acima dele (desktop)", () => {
