@@ -86,7 +86,8 @@ body {
 
 /* A partir de 1024px: o .layout vira um painel único, de largura fixa de 1200px (teto do bloco de 768px),
  * centralizado na horizontal e na vertical pelo body. Coluna da esquerda: calculadora (360px). Coluna da direita:
- * histórico, que ocupa o resto do painel (posição e altura em historico.css). A altura da linha vem da calculadora. */
+ * histórico, com os atalhos no fim dela, ocupando o resto do painel (posição e altura em historico.css). A altura
+ * da linha vem da calculadora. */
 @media (min-width: 1024px) {
   .layout {
     width: min(1200px, 100%);

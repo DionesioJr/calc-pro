@@ -524,7 +524,7 @@
   color: #b35c00;
 }
 
-/* Atalhos de teclado (CALC-42): lista visível abaixo do teclado, em cinza sobre preto (contraste alto). */
+/* Atalhos de teclado (CALC-42): lista no fim da coluna do histórico (CALC-20), em cinza sobre preto (contraste alto). */
 .shortcuts {
   margin: 0.75rem 0 0;
   color: #a5a5a5;

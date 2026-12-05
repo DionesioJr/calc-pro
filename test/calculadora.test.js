@@ -3667,7 +3667,7 @@ describe("CALC-16: layout do teclado desktop em grade de 7 colunas", () => {
     HTML_SOURCE.slice(HTML_SOURCE.indexOf('<div class="scientific">'), HTML_SOURCE.indexOf('<div class="keypad">')),
   );
   const NUMERICO = chavesDoTrecho(
-    HTML_SOURCE.slice(HTML_SOURCE.indexOf('<div class="keypad">'), HTML_SOURCE.indexOf('<section class="shortcuts"')),
+    HTML_SOURCE.slice(HTML_SOURCE.indexOf('<div class="keypad">'), HTML_SOURCE.indexOf('</main>')),
   );
   const TODAS = [...CIENTIFICO, ...NUMERICO];
   // Células (linha,coluna) que uma tecla ocupa.
@@ -4219,8 +4219,9 @@ describe("CALC-42: critérios de aceite dos atalhos das funções avançadas", (
     }
   });
 
-  test("a lista fica dentro da calculadora, depois do teclado, e some no mobile", () => {
-    assert.match(HTML_SOURCE, /<\/div>\s*<section class="shortcuts"[\s\S]*<\/section>\s*<\/main>/);
+  test("a lista fica no fim da coluna do histórico (não dentro da calculadora), e some no mobile", () => {
+    assert.match(HTML_SOURCE, /<section class="history"[\s\S]*<section class="shortcuts"[\s\S]*<\/section>\s*<\/section>\s*<\/div>/);
+    assert.ok(HTML_SOURCE.indexOf('</main>') < HTML_SOURCE.indexOf('<section class="shortcuts"'));
     assert.match(CSS_SOURCE, /\.shortcuts\s*\{[^}]*color:\s*#a5a5a5;[^}]*\}/);
     assert.match(MOBILE_CSS, /\.shortcuts\s*\{\s*display:\s*none;\s*\}/);
   });
@@ -5553,7 +5554,7 @@ function botoesDoTrecho(trecho) {
 
 // Os dois contêineres do painel de index.html, com os botões na marcação original.
 function painelDoHtml(html) {
-  const painel = html.slice(html.indexOf('<div class="panel">'), html.indexOf('<section class="shortcuts"'));
+  const painel = html.slice(html.indexOf('<div class="panel">'), html.indexOf('</main>'));
   const scientific = criarBotaoOuContainer("div", { class: "scientific" });
   const keypad = criarBotaoOuContainer("div", { class: "keypad" });
   const trechoCientifico = painel.slice(painel.indexOf('<div class="scientific">'), painel.indexOf('<div class="keypad">'));
@@ -5968,8 +5969,13 @@ describe("CALC-20: painel único com duas colunas, altura guiada pela calculador
     assert.ok(base >= 0 && desktop > base, "a regra de desktop da lista precisa vir depois da base");
   });
 
-  test("a legenda de atalhos continua dentro da calculadora: a marcação não muda nesta entrega (ver nota de arquitetura)", () => {
-    assert.match(HTML_SOURCE, /<main class="calculator" id="calculator">/);
-    assert.match(HTML_SOURCE, /<\/div>\s*<section class="shortcuts"[\s\S]*<\/section>\s*<\/main>/);
+  test("a legenda de atalhos fica na coluna do histórico, depois das ações, fora da calculadora", () => {
+    assert.match(HTML_SOURCE, /<section class="history"[\s\S]*<section class="shortcuts"[\s\S]*<\/section>\s*<\/section>\s*<\/div>/);
+    assert.ok(HTML_SOURCE.indexOf('</main>') < HTML_SOURCE.indexOf('<section class="shortcuts"'));
+    assert.ok(HTML_SOURCE.indexOf('id="history-actions"') < HTML_SOURCE.indexOf('<section class="shortcuts"'));
+  });
+
+  test("a legenda no histórico não encolhe e não soma margem extra ao gap da coluna (a partir de 768px)", () => {
+    assert.match(HISTORICO, /\.history \.shortcuts\s*\{\s*flex:\s*none;\s*margin:\s*0;\s*\}/);
   });
 });

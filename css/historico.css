@@ -21,11 +21,18 @@
     border-radius: 1.5rem;
     background: #000000;
   }
+
+  /* Atalhos dentro da coluna do histórico: o gap da coluna já separa, e a legenda não encolhe. */
+  .history .shortcuts {
+    flex: none;
+    margin: 0;
+  }
 }
 
 /* A partir de 1024px: o histórico é a coluna da direita do painel (tema.css), ocupando o que sobra ao lado da
  * calculadora. contain: size faz o histórico não contribuir para a altura da linha: o painel tem a altura da
- * calculadora, com 0 ou 50 itens. A lista rola dentro da coluna (regra .history-list logo abaixo). */
+ * calculadora, com 0 ou 50 itens. A lista rola dentro da coluna (regra .history-list logo abaixo), e a legenda
+ * de atalhos, no fim da coluna, expandida ou não, não muda a altura do painel. */
 @media (min-width: 1024px) {
   .history {
     grid-column: 2;
