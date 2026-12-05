@@ -536,6 +536,40 @@
   font-weight: 600;
 }
 
+/* Botão do título da legenda (CALC-18): aparência de título, com foco visível para o teclado. */
+.shortcuts-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin: 0;
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.shortcuts-toggle:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.shortcuts-toggle-icon {
+  transition: transform 0.15s ease;
+}
+
+.shortcuts-toggle[aria-expanded="true"] .shortcuts-toggle-icon {
+  transform: rotate(180deg);
+}
+
+/* Wrapper da lista: [hidden] vence qualquer display que o wrapper venha a ganhar, como em historico.css. */
+.shortcuts-body[hidden] {
+  display: none;
+}
+
 .shortcuts-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
