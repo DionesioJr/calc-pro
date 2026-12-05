@@ -1964,7 +1964,7 @@ describe("CALC-20: estilo e estrutura do histórico reformulado", () => {
     assert.match(HTML_SOURCE, /id="history-list"[^>]*tabindex="0"/);
   });
 
-  test("no desktop o painel tem a mesma largura da calculadora (360px) e fica alinhado ao topo dela", () => {
+  test("entre 768px e 1023px a calculadora tem 360px e o histórico a mesma largura máxima, alinhados ao topo", () => {
     const desktop = CSS_DESKTOP;
     assert.match(desktop, /\.calculator\s*\{[^}]*width:\s*360px;[^}]*\}/);
     assert.match(desktop, /\.history\s*\{[^}]*width:\s*min\(360px,\s*100%\);[^}]*\}/);
@@ -5914,15 +5914,17 @@ describe("CALC-19: ordem de tabulação do teclado no desktop", () => {
 });
 
 describe("CALC-9: critérios de aceite do aproveitamento da tela desktop", () => {
-  // Blocos de tema.css: 768px a 1023px (uma coluna, com teto max(1200px, 60vw)) e a partir de 1024px (três colunas).
+  // Blocos de tema.css: 768px a 1023px (uma coluna, com teto de 1200px) e a partir de 1024px (painel com duas colunas).
   const TEMA = CSS_FILES[0];
   const HISTORICO = CSS_FILES[3];
   const BLOCO_768 = TEMA.split("@media (min-width: 768px)")[1].split("@media (min-width: 1024px)")[0];
   const BLOCO_1024 = TEMA.split("@media (min-width: 1024px)")[1].split("@media (max-width: 767px)")[0];
   const HISTORICO_768 = HISTORICO.split("@media (min-width: 768px)")[1].split("@media (min-width: 1024px)")[0];
+  const HISTORICO_1024 = HISTORICO.split("@media (min-width: 1024px)")[1].split("@media (max-width: 767px)")[0];
 
-  test("a partir de 1440px o conjunto tem max-width de max(1200px, 60vw): 1200px até 2000px e 60% da viewport acima disso", () => {
-    assert.match(BLOCO_768, /\.layout\s*\{[^}]*max-width:\s*max\(1200px,\s*60vw\);[^}]*\}/);
+  test("o teto do painel é fixo em 1200px, sem max(1200px, 60vw) da CALC-9 (ficha CALC-20)", () => {
+    assert.match(BLOCO_768, /\.layout\s*\{[^}]*max-width:\s*1200px;[^}]*\}/);
+    assert.doesNotMatch(TEMA, /60vw/);
   });
 
   test("entre 768px e 1023px o conjunto fica em uma coluna só: calculadora em cima e histórico embaixo", () => {
@@ -5931,13 +5933,43 @@ describe("CALC-9: critérios de aceite do aproveitamento da tela desktop", () =>
     assert.doesNotMatch(HISTORICO_768, /grid-column/);
   });
 
-  test("a partir de 1024px volta para três colunas: calculadora no meio e histórico na direita", () => {
-    assert.match(BLOCO_1024, /\.layout\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*auto\s*minmax\(0,\s*1fr\);[^}]*\}/);
-    assert.match(BLOCO_1024, /\.calculator\s*\{[^}]*grid-column:\s*2;[^}]*\}/);
-    assert.match(HISTORICO.split("@media (min-width: 1024px)")[1], /\.history\s*\{[^}]*grid-column:\s*3;[^}]*\}/);
+  test("a partir de 1024px o painel tem duas colunas: calculadora à esquerda (360px) e histórico com o resto", () => {
+    assert.match(BLOCO_1024, /\.layout\s*\{[^}]*grid-template-columns:\s*360px\s+minmax\(0,\s*1fr\);[^}]*\}/);
+    assert.match(BLOCO_1024, /\.calculator\s*\{[^}]*grid-column:\s*1;[^}]*\}/);
+    assert.match(HISTORICO_1024, /\.history\s*\{[^}]*grid-column:\s*2;[^}]*\}/);
   });
 
-  test("abaixo de 768px (mobile) o teto de max(1200px, 60vw) não se aplica: o .layout do mobile não tem max-width", () => {
-    assert.doesNotMatch(MOBILE_CSS, /max-width:\s*max\(1200px/);
+  test("a partir de 1024px o .layout é um painel único: largura de 1200px (teto), fundo preto e cantos arredondados", () => {
+    assert.match(BLOCO_1024, /\.layout\s*\{[^}]*width:\s*min\(1200px,\s*100%\);[^}]*\}/);
+    assert.match(BLOCO_1024, /\.layout\s*\{[^}]*background:\s*#000000;[^}]*border-radius:\s*1\.5rem;[^}]*\}/);
+  });
+
+  test("abaixo de 768px (mobile) o teto de 1200px não se aplica: o .layout do mobile não tem max-width", () => {
+    assert.doesNotMatch(MOBILE_CSS, /max-width:\s*1200px/);
+  });
+});
+
+describe("CALC-20: painel único com duas colunas, altura guiada pela calculadora", () => {
+  const HISTORICO = CSS_FILES[3];
+  const HISTORICO_1024 = HISTORICO.split("@media (min-width: 1024px)")[1].split("@media (max-width: 767px)")[0];
+
+  test("a coluna do histórico fica fora do cálculo de altura da linha (contain: size), e a altura do painel vem da calculadora", () => {
+    assert.match(HISTORICO_1024, /\.history\s*\{[^}]*contain:\s*size;[^}]*\}/);
+    assert.match(HISTORICO_1024, /\.history\s*\{[^}]*width:\s*auto;[^}]*\}/);
+  });
+
+  test("a partir de 1024px a lista do histórico ocupa a altura que sobra e rola, sem o limite de 26rem", () => {
+    assert.match(HISTORICO_1024, /\.history-list\s*\{[^}]*flex:\s*1\s+1\s+auto;[^}]*min-height:\s*0;[^}]*max-height:\s*none;[^}]*\}/);
+  });
+
+  test("a regra de 1024px da lista vem depois da base: a mesma especificidade faria a base (26rem) vencer", () => {
+    const base = HISTORICO.indexOf(".history-list {");
+    const desktop = HISTORICO.indexOf("  .history-list {\n    flex: 1 1 auto;");
+    assert.ok(base >= 0 && desktop > base, "a regra de desktop da lista precisa vir depois da base");
+  });
+
+  test("a legenda de atalhos continua dentro da calculadora: a marcação não muda nesta entrega (ver nota de arquitetura)", () => {
+    assert.match(HTML_SOURCE, /<main class="calculator" id="calculator">/);
+    assert.match(HTML_SOURCE, /<\/div>\s*<section class="shortcuts"[\s\S]*<\/section>\s*<\/main>/);
   });
 });
