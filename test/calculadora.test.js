@@ -1952,9 +1952,10 @@ describe("CALC-20: estilo e estrutura do histórico reformulado", () => {
     assert.match(desktop, /\.layout\s*\{[^}]*align-items:\s*start;[^}]*\}/);
   });
 
-  test("a lista rola dentro do painel, sem altura fixa que empurre o layout", () => {
+  test("a lista rola dentro do painel: teto de 26rem abaixo de 1024px e, a partir de 1024px, sem teto para caber na calculadora", () => {
     assert.match(CSS_SOURCE, /\.history-list\s*\{[^}]*overflow-y:\s*auto;[^}]*\}/);
-    assert.doesNotMatch(CSS_SOURCE, /max-height:\s*26rem/);
+    assert.match(CSS_SOURCE, /\.history-list\s*\{[^}]*max-height:\s*26rem;[^}]*\}/);
+    assert.match(CSS_SOURCE, /@media \(min-width: 1024px\)\s*\{[\s\S]*?\.history \.history-list\s*\{\s*max-height:\s*none;\s*\}/);
   });
 
   test("o resultado tem mais destaque que a expressão: fonte maior e mais grossa", () => {
@@ -1984,6 +1985,13 @@ describe("CALC-17: altura e barra de rolagem do histórico no desktop", () => {
   test("o histórico estica até a altura da linha da grade e contain: size impede que o conteúdo a aumente", () => {
     assert.match(HISTORICO_DESKTOP, /\.history\s*\{[^}]*align-self:\s*stretch;[^}]*\}/);
     assert.match(HISTORICO_DESKTOP, /\.history\s*\{[^}]*contain:\s*size;[^}]*\}/);
+  });
+
+  test("o stretch e o contain ficam só a partir de 1024px: entre 768px e 1023px o histórico está em uma coluna e não pode ter altura zero", () => {
+    const ate1024 = HISTORICO_DESKTOP.split("@media (min-width: 1024px)")[0];
+    const de1024 = HISTORICO_DESKTOP.split("@media (min-width: 1024px)")[1] ?? "";
+    assert.doesNotMatch(ate1024, /contain:\s*size/);
+    assert.match(de1024, /contain:\s*size;/);
   });
 
   test("só a lista cresce e rola: cabeçalho e ações não encolhem, e a lista pode encolher abaixo do conteúdo", () => {
@@ -5105,5 +5113,34 @@ describe("CALC-72: casos de borda de copiar e colar o visor", () => {
     const storage = {};
     createCalculator({ storage }).paste("9");
     assert.equal(PREFERENCES_KEY in storage, false);
+  });
+});
+
+describe("CALC-9: critérios de aceite do aproveitamento da tela desktop", () => {
+  // Blocos de tema.css: 768px a 1023px (uma coluna, com teto max(1200px, 60vw)) e a partir de 1024px (três colunas).
+  const TEMA = CSS_FILES[0];
+  const HISTORICO = CSS_FILES[3];
+  const BLOCO_768 = TEMA.split("@media (min-width: 768px)")[1].split("@media (min-width: 1024px)")[0];
+  const BLOCO_1024 = TEMA.split("@media (min-width: 1024px)")[1].split("@media (max-width: 767px)")[0];
+  const HISTORICO_768 = HISTORICO.split("@media (min-width: 768px)")[1].split("@media (min-width: 1024px)")[0];
+
+  test("a partir de 1440px o conjunto tem max-width de max(1200px, 60vw): 1200px até 2000px e 60% da viewport acima disso", () => {
+    assert.match(BLOCO_768, /\.layout\s*\{[^}]*max-width:\s*max\(1200px,\s*60vw\);[^}]*\}/);
+  });
+
+  test("entre 768px e 1023px o conjunto fica em uma coluna só: calculadora em cima e histórico embaixo", () => {
+    assert.match(BLOCO_768, /\.layout\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);[^}]*\}/);
+    assert.doesNotMatch(BLOCO_768, /minmax\(0,\s*1fr\)\s*auto/);
+    assert.doesNotMatch(HISTORICO_768, /grid-column/);
+  });
+
+  test("a partir de 1024px volta para três colunas: calculadora no meio e histórico na direita", () => {
+    assert.match(BLOCO_1024, /\.layout\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*auto\s*minmax\(0,\s*1fr\);[^}]*\}/);
+    assert.match(BLOCO_1024, /\.calculator\s*\{[^}]*grid-column:\s*2;[^}]*\}/);
+    assert.match(HISTORICO.split("@media (min-width: 1024px)")[1], /\.history\s*\{[^}]*grid-column:\s*3;[^}]*\}/);
+  });
+
+  test("abaixo de 768px (mobile) o teto de max(1200px, 60vw) não se aplica: o .layout do mobile não tem max-width", () => {
+    assert.doesNotMatch(MOBILE_CSS, /max-width:\s*max\(1200px/);
   });
 });
