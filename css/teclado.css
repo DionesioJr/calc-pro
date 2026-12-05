@@ -595,6 +595,13 @@
   color: #000000;
 }
 
+/* AC (CALC-12): vermelho próprio, para não se confundir com MC/MR/M+/M- nem com os demais botões de função.
+   Branco sobre #b3261e: ~6,5:1; em :active (brightness 0,8): ~5,5:1. Vem depois de .btn-function para vencer na cascata. */
+.btn-all-clear {
+  background: #b3261e;
+  color: #ffffff;
+}
+
 .btn-operator {
   background: #ff9f0a;
   color: #000000;
