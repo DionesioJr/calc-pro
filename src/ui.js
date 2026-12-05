@@ -1,12 +1,9 @@
 "use strict";
 
 // Interface: desenha o visor e os indicadores a partir do estado, controla o painel do histórico no mobile e a legenda de atalhos no desktop.
-// Tamanho do display pelo número de caracteres exibidos (sinal e ponto contam).
-const DISPLAY_SIZES = [
-  { maxLength: 6, className: "display-64" },
-  { maxLength: 8, className: "display-48" },
-  { maxLength: Infinity, className: "display-40" },
-];
+// Tamanhos menores que o padrão de 64px do .display (css/display.css), do maior para o menor.
+// O 64px é o padrão; se o texto não cabe na largura do visor, a fonte passa a 48px e depois a 40px.
+const DISPLAY_FONT_CLASSES = ["display-48", "display-40"];
 
 // Ids das ações binárias (+, −, ×, ÷, xʸ), tiradas do registro ACTIONS: dizem só quais botões são operadores, não fazem conta.
 const BINARY_ACTION_IDS = new Set(ACTIONS.filter((action) => action.type === "binary").map((action) => action.id));
@@ -86,6 +83,11 @@ function bindUi(doc, win) {
   }
   setShortcutsOpen(false);
 
+  // A largura do visor muda com a janela (e com o ponto de quebra mobile/desktop): a fonte é recalculada.
+  if (win && typeof win.addEventListener === "function") {
+    win.addEventListener("resize", fitDisplay);
+  }
+
   // Ao passar para o desktop, o histórico volta a ser coluna ao lado: se o painel estava aberto, fecha para
   // não deixar a calculadora inerte.
   if (win && typeof win.matchMedia === "function") {
@@ -100,19 +102,29 @@ function bindUi(doc, win) {
   }
 }
 
-// Classe de tamanho de fonte do visor, pelo número de caracteres do texto.
-function displaySizeClass(text) {
-  return DISPLAY_SIZES.find((size) => text.length <= size.maxLength).className;
+// Escolhe a maior fonte em que o texto cabe em uma linha na largura do visor. Mede o próprio elemento: scrollWidth
+// maior que clientWidth quer dizer que o texto estourou. Se nem 40px cabe, fica em 40px e o CSS corta com reticências.
+function fitDisplay() {
+  if (!display) {
+    return;
+  }
+  for (const className of [null, ...DISPLAY_FONT_CLASSES]) {
+    // Cada passo tem uma só classe de tamanho: tira a do passo anterior antes de pôr a próxima.
+    display.classList.remove(...DISPLAY_FONT_CLASSES);
+    if (className !== null) {
+      display.classList.add(className);
+    }
+    if (display.scrollWidth <= display.clientWidth) {
+      return;
+    }
+  }
 }
 
 // Desenha o visor e os indicadores a partir do estado recebido (quem chama guarda o estado).
 function render(state) {
   if (display) {
     display.textContent = state.current;
-    for (const size of DISPLAY_SIZES) {
-      display.classList.remove(size.className);
-    }
-    display.classList.add(displaySizeClass(state.current));
+    fitDisplay();
   }
 
   // Linha de expressão (CALC-11): o texto vem do motor (liveExpression); aqui só se desenha. Escondida quando vazia.
