@@ -1579,6 +1579,31 @@ describe("CALC-18: cores de fundo da página e da calculadora", () => {
   test("calculadora tem fundo #000000 (preto que a página tinha)", () => {
     assert.match(CSS_SOURCE, /\.calculator\s*\{[^}]*background:\s*#000000;[^}]*\}/);
   });
+
+  // Cada atalho de teclado da legenda tem de dar o mesmo resultado que o botão correspondente (CALC-18, refeito na CALC-24
+  // sem clicar em nada para abrir a legenda, que agora fica sempre visível). EXP (E) não entra aqui: o harness não tem
+  // elemento do botão EXP, e "e" é a constante de Euler, outra tecla.
+  test("cada um dos oito atalhos com botão dá o mesmo resultado que o botão: 2, atalho, 3, = (CALC-24)", () => {
+    const pares = [
+      ["(", "("],
+      ["^", "xʸ"],
+      ["p", "π"],
+      ["!", "x!"],
+      ["m", "M+"],
+      ["_", "M-"],
+      ["r", "MR"],
+      ["c", "MC"],
+    ];
+    for (const [tecla, botao] of pares) {
+      const porTecla = createCalculator({ storage: {} }).type("2", tecla, "3", "=");
+      const porBotao = createCalculator({ storage: {} }).press("2", botao, "3", "=");
+      assert.equal(porTecla, porBotao, `atalho ${tecla} contra o botão ${botao}`);
+    }
+  });
+
+  test("o nono atalho, E, abre o expoente de EXP: 2, E, 3, = resulta em 2000 (CALC-24)", () => {
+    assert.equal(createCalculator({ storage: {} }).type("2", "E", "3", "="), "2000");
+  });
 });
 
 describe("CALC-16: critérios de aceite do limite de resultado (2^53)", () => {
@@ -4261,8 +4286,6 @@ describe("CALC-42: critérios de aceite dos atalhos das funções avançadas", (
 
 // CALC-24: a legenda de atalhos fica sempre aberta no desktop: sem botão de recolher, sem [hidden], sem rolagem própria.
 describe("CALC-24: legenda de atalhos fixa e sempre aberta", () => {
-  // As nove teclas da legenda (parênteses contam como uma).
-  const SHORTCUT_KEYS = ["(", "^", "p", "!", "m", "_", "r", "c", "E"];
   const HISTORY_JS = fs.readFileSync(path.join(ROOT, "src", "history.js"), "utf8");
   const HISTORICO = CSS_FILES[3];
   const HISTORICO_1024 = HISTORICO.slice(HISTORICO.indexOf("@media (min-width: 1024px)")).split("@media (max-width: 767px)")[0];
@@ -4295,7 +4318,8 @@ describe("CALC-24: legenda de atalhos fixa e sempre aberta", () => {
     for (const key of ["^", "p", "!", "m", "_", "r", "c", "E"]) {
       assert.ok(HTML_SOURCE.includes(`<kbd>${key}</kbd>`), `atalho ${key} na lista`);
     }
-    assert.equal(SHORTCUT_KEYS.length, 9);
+    // Nove linhas na legenda (parênteses contam como uma), a mesma quantidade de antes da mudança.
+    assert.equal((HTML_SOURCE.match(/<dt>/g) || []).length, 9);
   });
 });
 
