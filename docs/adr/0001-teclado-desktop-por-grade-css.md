@@ -1,28 +1,37 @@
-# ADR 0001: teclado desktop em grade de 7 colunas, só por CSS
+# ADR 0001: teclado em três blocos empilhados, na ordem do DOM
 
 - Status: aceita
-- Ficha: CALC-16 (aprovação da limitação de tabulação registrada na ficha em 03/12/2026)
-- Follow-up: CALC-19 (correção da ordem de tabulação)
+- Ficha: CALC-21 (reorganização do teclado em blocos: científico, memória/limpeza e numérico)
+- Substitui: a grade de 7 colunas da CALC-16 e a reorganização por JavaScript da CALC-19 (`docs/adr/0001-ordem-de-tabulacao-do-teclado-no-desktop.md`, agora substituída)
+- Follow-up: CALC-19 (ordem de tabulação) fica resolvida por esta decisão: a ordem do DOM é a da tela
 
 ## Contexto
 
-No desktop, o bloco científico (3 colunas, 16 teclas) era mais alto que o teclado numérico (4 colunas, 20 teclas). As últimas linhas ficavam incompletas, com `x!`, `√x`, `(`, `)`, `Ans` e `⌫` soltos, os parênteses em linhas diferentes e as teclas de memória misturadas às funções científicas.
+A grade de 7 colunas (CALC-16) tinha linhas incompletas e células vazias: o bloco científico misturava as 4 teclas de memória com as 16 funções, e o numérico tinha o 0 com duas colunas, o que deixava o ⌫ sozinho numa linha. O Tab seguia o DOM, que tinha o científico inteiro antes do numérico, e a CALC-19 corrigiu isso reorganizando os botões por JavaScript em um contêiner só. Isso conflita com a ficha, que exige três blocos distintos e em ordem no DOM.
 
 ## Decisão
 
-Acima de 768px, `css/teclado.css` põe o `.panel` numa grade de 7 colunas de `--cell`. Colunas 1 a 3 são o científico, colunas 4 a 7 são o numérico, e a linha 1 é só a memória (MC, MR, M+, M-). `.scientific` e `.keypad` viram `display: contents`, e cada tecla recebe `grid-area` pelo seu `data-action` ou `data-value`.
-
-Nada muda em HTML, em `keypad.js` (além de comentários), em ids, `data-*`, ações ou atalhos. Abaixo de 768px, nenhuma regra nova se aplica, então o mobile fica igual.
+- **Três blocos em `index.html`, nesta ordem:** `.scientific` (16 teclas: x², log, ln, sen, cos, tan, xʸ, π, e, EXP, 1/x, x!, √x, (, ), Ans), `.memory` (MC, MR, M+, M-) e `.keypad` (20 teclas do numérico, com ⌫).
+- **Grades de 4 colunas:** o científico tem 4 linhas de 4 teclas. A memória tem 1 linha de 4. O numérico tem 5 linhas de 4, porque o 0 ocupa uma coluna (antes ocupava duas, e o ⌫ sobrava).
+- **Empilhados em todas as larguras:** os blocos ficam um embaixo do outro, nessa ordem. Assim, a tela, o DOM e a tabulação coincidem, e não há JavaScript que mexa nos botões.
+- **Celular na paisagem (até 767px, mais largo que alto):** os blocos voltam a ficar lado a lado, em 2 colunas: científico e memória à esquerda, numérico à direita, em 8 colunas por 5 linhas. Com 10 linhas, o teclado não cabe na altura do celular deitado.
+- **Espaçamento:** `--gap` (tema.css) é o único valor, usado no `.panel` e nos três blocos.
+- **Tamanho:** `--cell` no desktop é 2.75rem. No celular, `--cell` é o menor entre a largura e a altura, com a fórmula de 4 colunas e 10 linhas (retrato) ou de 8 colunas e 5 linhas (paisagem).
 
 ## Alternativas descartadas
 
-- **Reordenar `FUNCTION_ROW` e `KEYPAD` no `keypad.js`:** muda a ordem do DOM, que vale também no mobile e para a tabulação. Exigiria dois arranjos para o mesmo markup.
-- **Posicionar só dentro de cada bloco:** a memória não cabe numa grade de 3 colunas, e um elemento de `.scientific` não pode ocupar uma célula de `.keypad`.
-- **Novo contêiner para a memória:** muda o contrato entre módulos (`.keypad` é consultado em três arquivos). Fica como evolução futura.
+- **Grade de 7 colunas (CALC-16):** tinha linhas incompletas e células vazias, que é o que a ficha manda eliminar.
+- **Científico em outra largura que não 4:** as 16 teclas só fecham linhas completas com 2, 4, 8 ou 16 colunas, e 4 é a que cabe na largura do painel. Mover teclas entre blocos é proibido pela ficha.
+- **Científico e numérico lado a lado no desktop (8 colunas):** 8 colunas de 44px com os espaços dão 380px, mais que os 332px úteis do visor de 360px.
+- **Manter a reorganização por JavaScript (CALC-19):** move os 40 botões para um contêiner só em 768px ou mais, e isso quebra os três blocos no DOM.
+
+## Motivo
+
+Essa é a única forma que cumpre, ao mesmo tempo, os três blocos em ordem no DOM, as linhas completas, o espaçamento único e a tabulação na ordem da tela, sem JavaScript de reorganização. O custo é a altura: no desktop, o teclado tem 10 linhas (cerca de 476px).
 
 ## Consequências
 
-- **Ordem de tabulação no desktop:** segue o DOM (científico, depois numérico, com a memória primeiro), e não a ordem visual. Visualmente a memória fica no topo do lado direito, então o `Tab` vai da linha 1 à linha 2 da esquerda. Isso é uma limitação aceita e registrada, não escondida. A correção fica na CALC-19.
-- **Ordem do DOM como contrato:** o comentário do topo de `src/keypad.js` diz que a ordem do DOM é a da tela só no mobile.
-- **Seletores por atributo:** as posições dependem de `data-action` e `data-value`, não de `nth-child`, então reordenar o array não quebra o layout desktop. Adicionar uma tecla exige uma regra nova em `css/teclado.css`.
-- **Não verificado em navegador:** a altura igual e o alinhamento foram conferidos pela aritmética das regras (`--cell` = 44px, `--gap` = 4px, 7 colunas = 332px). A renderização em 1440×900, 1920×1080 e a comparação em 767px ainda precisam de checagem visual.
+- **Tabulação:** segue o DOM, que é a ordem da tela: científico de cima para baixo, memória e numérico. A limitação aceita na CALC-16 e a correção da CALC-19 são resolvidas por esta decisão.
+- **Zero:** ocupa uma coluna em todas as larguras. Mudança visível no celular, onde o 0 era largo.
+- **Celular em pé em telas baixas:** com 10 linhas, em 320x568 os botões caem para cerca de 41px, abaixo dos 44px do critério de toque. Em 360x640 ficam com 48px.
+- **Não verificado em navegador:** a aritmética das grades e das fórmulas de `--cell` foi conferida pelos testes de texto. A renderização em 1440x900, em 390x844 e em 667x375 (paisagem) ainda precisa de checagem visual.

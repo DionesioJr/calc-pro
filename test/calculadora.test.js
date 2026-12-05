@@ -3,7 +3,7 @@
 // Testes da entrada de dígitos e ponto decimal (CALC-4), da lógica de operações (CALC-5),
 // de AC/+/-/% (CALC-6), do teclado físico (CALC-8), de erro, limite de dígitos,
 // arredondamento e tamanho da fonte (CALC-7), do feedback visual dos botões (CALC-9),
-// do limite de 2^53 para resultados e do layout desktop do teclado em grade de 7 colunas (CALC-16), do histórico de cálculos no localStorage (CALC-19),
+// do limite de 2^53 para resultados e do layout do teclado em três blocos empilhados (CALC-16, substituído pela CALC-21), do histórico de cálculos no localStorage (CALC-19),
 // do painel de histórico reformulado (CALC-20: itens tocáveis, confirmação ao limpar),
 // e do layout mobile com o painel do histórico em tela cheia (CALC-21),
 // e do botão M+ com o indicador de memória (CALC-22),
@@ -2009,16 +2009,25 @@ describe("CALC-20: estilo e estrutura do histórico reformulado", () => {
 // Regras do mobile: o bloco @media (max-width: 767px) fica no fim de cada arquivo de css/, somados aqui.
 const MOBILE_CSS = CSS_FILES.map((css) => (css.match(/@media \(max-width: 767px\) \{[\s\S]*$/) || [""])[0]).join("\n");
 
-// Lado do botão no mobile, como o tema.css calcula em --cell: o menor entre a largura (7 colunas, com 6 espaços)
-// e a altura (5 linhas, com o visor com pelo menos --display-min e a linha de status). Em px, com 1rem = 16px:
-// --pad 14, --gap 4, --display-min 72, --status-height 24.
+// Lado do botão, como tema.css calcula em --cell. Em px, com 1rem = 16px: --pad 14, --gap 4, --display-min 72, --status-height 24.
+// Retrato (até 767px, mais alto que largo): 4 colunas e 3 espaços na largura; 10 linhas e 9 espaços na altura.
+// Paisagem (até 767px, mais largo que alto): 8 colunas e 7 espaços na largura; 5 linhas e 4 espaços na altura.
+// Acima de 767px, o desktop usa --cell fixo de 2.75rem (44px).
 function mobileButtonSide(width, height) {
   const pad = 14;
   const gap = 4;
   const displayMin = 72;
   const statusHeight = 24;
-  const byWidth = (width - 2 * pad - 6 * gap) / 7;
-  const byHeight = (height - 2 * pad - 4 * gap - displayMin - statusHeight) / 5;
+  if (width >= 768) {
+    return 44;
+  }
+  if (width > height) {
+    const byWidth = (width - 2 * pad - 7 * gap) / 8;
+    const byHeight = (height - 2 * pad - 4 * gap - displayMin - statusHeight) / 5;
+    return Math.min(byWidth, byHeight);
+  }
+  const byWidth = (width - 2 * pad - 3 * gap) / 4;
+  const byHeight = (height - 2 * pad - 9 * gap - displayMin - statusHeight) / 10;
   return Math.min(byWidth, byHeight);
 }
 
@@ -2030,26 +2039,34 @@ describe("CALC-21: critérios de aceite do layout mobile", () => {
     assert.match(MOBILE_CSS, /\.calculator\s*\{[^}]*width:\s*100%;[^}]*height:\s*100%;[^}]*border-radius:\s*0;[^}]*\}/);
   });
 
-  test("botões são quadrados do mesmo lado (--cell), a grade científica e o teclado usam o mesmo lado, e o 0 ocupa duas colunas", () => {
+  test("botões são quadrados do mesmo lado (--cell), os três blocos usam 4 colunas do mesmo lado, e o 0 ocupa uma coluna", () => {
     assert.match(MOBILE_CSS, /\.calculator\s*\{[^}]*--cell:\s*min\(/);
     assert.match(CSS_SOURCE, /\.keypad\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*var\(--cell\)\);[^}]*\}/);
     assert.match(CSS_SOURCE, /\.keypad\s*\{[^}]*grid-auto-rows:\s*var\(--cell\);[^}]*\}/);
-    assert.match(CSS_SOURCE, /\.scientific\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*var\(--cell\)\);[^}]*\}/);
+    assert.match(CSS_SOURCE, /\.scientific\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*var\(--cell\)\);[^}]*\}/);
     assert.match(CSS_SOURCE, /\.scientific\s*\{[^}]*grid-auto-rows:\s*var\(--cell\);[^}]*\}/);
-    assert.match(CSS_SOURCE, /\.btn-zero\s*\{[^}]*grid-column:\s*span 2;[^}]*\}/);
+    assert.match(CSS_SOURCE, /\.memory\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*var\(--cell\)\);[^}]*\}/);
+    assert.doesNotMatch(CSS_SOURCE, /\.btn-zero\s*\{[^}]*grid-column:\s*span/);
   });
 
-  test("em 360x640, 390x844, 414x896 e na paisagem 844x390, o teclado cabe na tela e os botões têm pelo menos 44px", () => {
+  test("em 360x640, 390x844, 414x896 e na paisagem do celular 667x375, o teclado cabe na tela e os botões têm pelo menos 44px", () => {
     for (const [width, height] of [
       [360, 640],
       [390, 844],
       [414, 896],
+      [667, 375],
       [844, 390],
     ]) {
       const side = mobileButtonSide(width, height);
-      const keypadHeight = 5 * side + 4 * 4;
       assert.ok(side >= 44, `${width}x${height}: botão de ${side}px`);
-      // Padding 14 nos dois lados, linha de status 24, visor mínimo 72 e o teclado (5 linhas).
+      // A partir de 768px é o layout de desktop (--cell fixo, a página rola): a conta de altura vale só para o celular.
+      if (width >= 768) {
+        continue;
+      }
+      // Retrato: 10 linhas (científico, memória e numérico empilhados) com 9 espaços. Paisagem: 5 linhas, 4 espaços.
+      const landscape = width > height;
+      const keypadHeight = (landscape ? 5 : 10) * side + (landscape ? 4 : 9) * 4;
+      // Padding 14 nos dois lados, linha de status 24, visor mínimo 72 e os blocos de teclas.
       assert.ok(2 * 14 + 24 + 72 + keypadHeight <= height, `${width}x${height}: teclado não cabe na altura`);
     }
   });
@@ -2630,7 +2647,7 @@ describe("CALC-26: teclado, foco e estrutura do x²", () => {
   test("index.html tem o botão x² na linha da memória (fora do teclado), com rótulo que anuncia a operação", () => {
     assert.match(
       HTML_SOURCE,
-      /<div class="scientific">[\s\S]*?<button type="button" id="square-button" class="square-add" data-action="square" aria-label="Elevar ao quadrado \(x²\)">x²<\/button>[\s\S]*?<\/div>\s*<div class="keypad">/,
+      /<div class="scientific">[\s\S]*?<button type="button" id="square-button" class="square-add" data-action="square" aria-label="Elevar ao quadrado \(x²\)">x²<\/button>[\s\S]*?<\/div>\s*<div class="memory">/,
     );
   });
 
@@ -2733,7 +2750,7 @@ describe("CALC-34: histórico, teclado, foco e estrutura do log", () => {
   test("index.html tem o botão log na linha da memória (fora do teclado), com rótulo que anuncia a operação", () => {
     assert.match(
       HTML_SOURCE,
-      /<div class="scientific">[\s\S]*?<button type="button" id="log-button" class="log-button" data-action="log" aria-label="Logaritmo na base 10 \(log\)">log<\/button>[\s\S]*?<\/div>\s*<div class="keypad">/,
+      /<div class="scientific">[\s\S]*?<button type="button" id="log-button" class="log-button" data-action="log" aria-label="Logaritmo na base 10 \(log\)">log<\/button>[\s\S]*?<\/div>\s*<div class="memory">/,
     );
   });
 
@@ -2838,7 +2855,7 @@ describe("CALC-31: teclado, foco e estrutura do sen", () => {
   test("index.html tem o botão sen na linha da memória (fora do teclado), com rótulo que anuncia a operação", () => {
     assert.match(
       HTML_SOURCE,
-      /<div class="scientific">[\s\S]*?<button type="button" id="sine-button" class="sine-add" data-action="sine" aria-label="Seno \(sen\)">sen<\/button>[\s\S]*?<\/div>\s*<div class="keypad">/,
+      /<div class="scientific">[\s\S]*?<button type="button" id="sine-button" class="sine-add" data-action="sine" aria-label="Seno \(sen\)">sen<\/button>[\s\S]*?<\/div>\s*<div class="memory">/,
     );
   });
 
@@ -3147,7 +3164,7 @@ describe("CALC-32: teclado, foco e estrutura do cos", () => {
   test("index.html tem o botão cos na grade científica, entre sen e tan, fora do teclado, com rótulo que anuncia a operação", () => {
     assert.match(
       HTML_SOURCE,
-      /<div class="scientific">[\s\S]*?<button type="button" id="sine-button"[^>]*>sen<\/button>\s*<button type="button" id="cos-button" class="cos-add" data-action="cos" aria-label="Cosseno \(cos\)">cos<\/button>\s*<button type="button" id="tan-button"[\s\S]*?<\/div>\s*<div class="keypad">/,
+      /<div class="scientific">[\s\S]*?<button type="button" id="sine-button"[^>]*>sen<\/button>\s*<button type="button" id="cos-button" class="cos-add" data-action="cos" aria-label="Cosseno \(cos\)">cos<\/button>\s*<button type="button" id="tan-button"[\s\S]*?<\/div>\s*<div class="memory">/,
     );
   });
 
@@ -3225,7 +3242,7 @@ describe("CALC-36: teclado, foco e estrutura do π", () => {
   test("index.html tem o botão π na linha da memória (fora do teclado), com rótulo que anuncia a operação", () => {
     assert.match(
       HTML_SOURCE,
-      /<div class="scientific">[\s\S]*?<button type="button" id="pi-button" class="pi-add" data-action="pi" aria-label="Inserir pi \(π\)">π<\/button>[\s\S]*?<\/div>\s*<div class="keypad">/,
+      /<div class="scientific">[\s\S]*?<button type="button" id="pi-button" class="pi-add" data-action="pi" aria-label="Inserir pi \(π\)">π<\/button>[\s\S]*?<\/div>\s*<div class="memory">/,
     );
   });
 
@@ -3331,7 +3348,7 @@ describe("CALC-37: teclado, foco e estrutura do e", () => {
   test("index.html tem o botão e na linha da memória (fora do teclado), com rótulo que anuncia a operação", () => {
     assert.match(
       HTML_SOURCE,
-      /<div class="scientific">[\s\S]*?<button type="button" id="e-button" class="e-add" data-action="euler" aria-label="Inserir número de Euler \(e\)">e<\/button>[\s\S]*?<\/div>\s*<div class="keypad">/,
+      /<div class="scientific">[\s\S]*?<button type="button" id="e-button" class="e-add" data-action="euler" aria-label="Inserir número de Euler \(e\)">e<\/button>[\s\S]*?<\/div>\s*<div class="memory">/,
     );
   });
 
@@ -3433,7 +3450,7 @@ describe("CALC-38: teclado, foco e estrutura do 1/x", () => {
   test("index.html tem o botão 1/x na linha da memória (fora do teclado), com rótulo que anuncia a operação", () => {
     assert.match(
       HTML_SOURCE,
-      /<div class="scientific">[\s\S]*?<button type="button" id="inverse-button" class="inverse-add" data-action="inverse" aria-label="Inverso \(1\/x\)">1\/x<\/button>[\s\S]*?<\/div>\s*<div class="keypad">/,
+      /<div class="scientific">[\s\S]*?<button type="button" id="inverse-button" class="inverse-add" data-action="inverse" aria-label="Inverso \(1\/x\)">1\/x<\/button>[\s\S]*?<\/div>\s*<div class="memory">/,
     );
   });
 
@@ -3566,7 +3583,7 @@ describe("CALC-27: teclado, foco e estrutura do √x", () => {
   test("index.html tem o botão √x na linha da memória (fora do teclado), com rótulo que anuncia a operação", () => {
     assert.match(
       HTML_SOURCE,
-      /<div class="scientific">[\s\S]*?<button type="button" id="sqrt-button" class="sqrt-add" data-action="sqrt" aria-label="Raiz quadrada \(√x\)">√x<\/button>[\s\S]*?<\/div>\s*<div class="keypad">/,
+      /<div class="scientific">[\s\S]*?<button type="button" id="sqrt-button" class="sqrt-add" data-action="sqrt" aria-label="Raiz quadrada \(√x\)">√x<\/button>[\s\S]*?<\/div>\s*<div class="memory">/,
     );
   });
 
@@ -3679,7 +3696,7 @@ describe("CALC-23: teclado, foco e estrutura do M-", () => {
   test("index.html tem o botão M- ao lado do M+, na linha da memória, fora do teclado, com rótulo que anuncia a operação", () => {
     assert.match(
       HTML_SOURCE,
-      /<div class="scientific">\s*(?:<button type="button" id="memory-clear"[^>]*>MC<\/button>\s*)?<button type="button" id="memory-recall"[^>]*>MR<\/button>\s*<button type="button" id="memory-add"[^>]*>M\+<\/button>\s*<button type="button" id="memory-subtract" class="memory-subtract" data-action="memory-subtract" aria-label="Subtrair da memória \(M-\)">M-<\/button>\s*<button type="button" id="square-button"[\s\S]*?<\/div>\s*<div class="keypad">/,
+      /<div class="memory">\s*(?:<button type="button" id="memory-clear"[^>]*>MC<\/button>\s*)?<button type="button" id="memory-recall"[^>]*>MR<\/button>\s*<button type="button" id="memory-add"[^>]*>M\+<\/button>\s*<button type="button" id="memory-subtract" class="memory-subtract" data-action="memory-subtract" aria-label="Subtrair da memória \(M-\)">M-<\/button>\s*<\/div>\s*<div class="keypad">/,
     );
   });
 
@@ -3688,110 +3705,108 @@ describe("CALC-23: teclado, foco e estrutura do M-", () => {
     assert.match(CSS_SOURCE, /\.scientific > button:focus-visible\s*\{\s*outline:\s*3px solid #ffffff;/);
   });
 
-  test("a grade científica tem 3 colunas do mesmo lado dos botões do teclado, à esquerda dele: .scientific antes de .keypad no DOM", () => {
-    assert.match(CSS_SOURCE, /\.scientific\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*var\(--cell\)\);[^}]*\}/);
-    assert.match(HTML_SOURCE, /<div class="panel">\s*<div class="scientific">[\s\S]*?<\/div>\s*<div class="keypad">/);
+  test("o bloco científico tem 4 colunas e vem antes da memória e do numérico no DOM (científico, memória, numérico)", () => {
+    assert.match(CSS_SOURCE, /\.scientific\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*var\(--cell\)\);[^}]*\}/);
+    assert.match(
+      HTML_SOURCE,
+      /<div class="panel">\s*<div class="scientific">[\s\S]*?<\/div>\s*<div class="memory">[\s\S]*?<\/div>\s*<div class="keypad">/,
+    );
   });
 });
 
-describe("CALC-16: layout do teclado desktop em grade de 7 colunas", () => {
-  // Posição de cada tecla no desktop: regra `[data-action="x"]` ou `[data-value="x"]` com grid-area (linha / coluna, ou linha / coluna / linha-fim / coluna-fim).
-  const REGRA_DESKTOP = /\[data-(?:action|value)="([^"]+)"\]\s*\{\s*grid-area:\s*([\d\s/]+);/g;
-  const POSICOES = new Map(
-    [...CSS_DESKTOP.matchAll(REGRA_DESKTOP)].map(([, chave, area]) => {
-      const [linha, coluna, linhaFim, colunaFim] = area.split("/").map((n) => Number(n.trim()));
-      return [chave, { linha, coluna, linhaFim: linhaFim ?? linha + 1, colunaFim: colunaFim ?? coluna + 1 }];
-    }),
-  );
-  // Teclas de cada bloco no HTML gerado: científico (de .scientific até .keypad) e numérico (de .keypad até a lista de atalhos).
+describe("CALC-21: três blocos de teclas, empilhados na ordem do DOM", () => {
+  const painel = HTML_SOURCE.slice(HTML_SOURCE.indexOf('<div class="panel">'), HTML_SOURCE.indexOf("</main>"));
+  // Teclas (data-action ou data-value) de cada bloco, do contêiner até o próximo; o numérico vai até o fim do painel.
   const chavesDoTrecho = (trecho) =>
     [...trecho.matchAll(/<button [^>]*?data-(?:action|value)="([^"]+)"/g)].map((m) => m[1]);
   const CIENTIFICO = chavesDoTrecho(
-    HTML_SOURCE.slice(HTML_SOURCE.indexOf('<div class="scientific">'), HTML_SOURCE.indexOf('<div class="keypad">')),
+    painel.slice(painel.indexOf('<div class="scientific">'), painel.indexOf('<div class="memory">')),
   );
-  const NUMERICO = chavesDoTrecho(
-    HTML_SOURCE.slice(HTML_SOURCE.indexOf('<div class="keypad">'), HTML_SOURCE.indexOf('</main>')),
+  const MEMORIA = chavesDoTrecho(
+    painel.slice(painel.indexOf('<div class="memory">'), painel.indexOf('<div class="keypad">')),
   );
-  const TODAS = [...CIENTIFICO, ...NUMERICO];
-  // Células (linha,coluna) que uma tecla ocupa.
-  function celulas(pos) {
-    const lista = [];
-    for (let linha = pos.linha; linha < pos.linhaFim; linha += 1) {
-      for (let coluna = pos.coluna; coluna < pos.colunaFim; coluna += 1) {
-        lista.push(`${linha},${coluna}`);
-      }
-    }
-    return lista;
+  const NUMERICO = chavesDoTrecho(painel.slice(painel.indexOf('<div class="keypad">')));
+
+  // Bloco de regra CSS (o primeiro que começa com o seletor numa linha própria), sem as chaves.
+  function corpoDe(css, seletor) {
+    const inicio = css.indexOf(`\n${seletor} {`);
+    assert.ok(inicio >= 0, `${seletor} sem regra própria`);
+    return css.slice(inicio, css.indexOf("}", inicio));
   }
 
-  test("as 40 teclas (20 científicas e 20 numéricas) têm posição, dentro das 7 colunas e sem célula repetida", () => {
-    assert.equal(CIENTIFICO.length, 20);
+  test("o painel tem exatamente três blocos de teclas, nesta ordem no DOM: científico, memória e numérico", () => {
+    const blocos = [...painel.matchAll(/<div class="(scientific|memory|keypad)">/g)].map((m) => m[1]);
+    assert.deepEqual(blocos, ["scientific", "memory", "keypad"]);
+  });
+
+  test("o bloco científico tem as 16 teclas de FUNCTION_ROW que não são de memória, em 4 linhas de 4 (4 colunas)", () => {
+    assert.deepEqual(CIENTIFICO, [
+      "square",
+      "log",
+      "ln",
+      "sine",
+      "cos",
+      "tan",
+      "power",
+      "pi",
+      "euler",
+      "exp",
+      "inverse",
+      "factorial",
+      "sqrt",
+      "open-paren",
+      "close-paren",
+      "ans",
+    ]);
+    assert.equal(CIENTIFICO.length % 4, 0);
+    assert.match(CSS_SOURCE, /\.scientific\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*var\(--cell\)\);[^}]*\}/);
+  });
+
+  test("o bloco memória/limpeza tem MC, MR, M+ e M- numa linha de 4 (4 colunas), e o numérico tem 20 teclas em 5 linhas de 4", () => {
+    assert.deepEqual(MEMORIA, ["memory-clear", "memory-recall", "memory-add", "memory-subtract"]);
+    assert.match(CSS_SOURCE, /\.memory\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*var\(--cell\)\);[^}]*\}/);
     assert.equal(NUMERICO.length, 20);
-    const ocupadas = new Set();
-    for (const chave of TODAS) {
-      const pos = POSICOES.get(chave);
-      assert.ok(pos, `${chave} sem posição no desktop`);
-      assert.ok(pos.coluna >= 1 && pos.colunaFim <= 8, `${chave} fora das 7 colunas`);
-      for (const celula of celulas(pos)) {
-        assert.ok(!ocupadas.has(celula), `${chave} ocupa a célula ${celula}, que já está em uso`);
-        ocupadas.add(celula);
-      }
+    assert.equal(NUMERICO.length % 4, 0);
+    assert.equal(NUMERICO.at(-1), "backspace");
+    assert.match(CSS_SOURCE, /\.keypad\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*var\(--cell\)\);[^}]*\}/);
+  });
+
+  test("as 40 teclas são as da linha de funções e do numérico, sem repetição: 16 + 4 + 20", () => {
+    const todas = [...CIENTIFICO, ...MEMORIA, ...NUMERICO];
+    assert.equal(todas.length, 40);
+    assert.equal(new Set(todas).size, 40);
+  });
+
+  test("cada tecla ocupa uma célula: sem grid-area, sem display: contents e sem o 0 ocupando duas colunas", () => {
+    assert.doesNotMatch(CSS_SOURCE, /grid-area|display:\s*contents|teclado-unico/);
+    assert.doesNotMatch(CSS_SOURCE, /\.btn-zero\s*\{[^}]*grid-column/);
+    assert.doesNotMatch(CSS_SOURCE, /repeat\(7,\s*var\(--cell\)\)/);
+  });
+
+  test("o espaçamento entre teclas é o mesmo nos três blocos e no painel: cada um usa gap: var(--gap), e --gap é definido uma vez", () => {
+    for (const seletor of [".panel", ".scientific", ".memory", ".keypad"]) {
+      assert.match(corpoDe(CSS_BASE, seletor), /gap:\s*var\(--gap\);/, `${seletor} não usa var(--gap)`);
     }
+    assert.equal((CSS_SOURCE.match(/--gap:/g) ?? []).length, 1, "--gap deve ser definido uma única vez");
+    assert.match(CSS_FILES[0], /:root\s*\{[^}]*--gap:\s*0\.25rem;[^}]*\}/);
   });
 
-  test("o bloco científico e o numérico terminam na mesma linha (a 7): a última linha tem o mesmo topo e a mesma base", () => {
-    const ultimaLinha = (chaves) => Math.max(...chaves.map((chave) => POSICOES.get(chave).linhaFim - 1));
-    assert.equal(ultimaLinha(CIENTIFICO), 7);
-    assert.equal(ultimaLinha(NUMERICO), 7);
-  });
-
-  test("nenhuma linha do desktop tem uma tecla só: cada uma das 7 linhas tem pelo menos duas", () => {
-    for (let linha = 1; linha <= 7; linha += 1) {
-      const teclas = TODAS.filter((chave) => {
-        const pos = POSICOES.get(chave);
-        return pos.linha <= linha && linha < pos.linhaFim;
-      });
-      assert.ok(teclas.length >= 2, `linha ${linha} tem ${teclas.length} tecla(s)`);
+  test("o tamanho das teclas é --cell nos três blocos, e o 0 tem a mesma célula das outras teclas", () => {
+    for (const seletor of [".scientific", ".memory", ".keypad"]) {
+      assert.match(corpoDe(CSS_BASE, seletor), /grid-auto-rows:\s*var\(--cell\);/, `${seletor} sem --cell`);
     }
+    assert.match(CSS_SOURCE, /\.btn\s*\{[^}]*width:\s*100%;[^}]*height:\s*100%;[^}]*\}/);
   });
 
-  test("( e ) ficam na mesma linha, lado a lado, com ( antes de )", () => {
-    const abre = POSICOES.get("open-paren");
-    const fecha = POSICOES.get("close-paren");
-    assert.equal(fecha.linha, abre.linha);
-    assert.equal(fecha.coluna, abre.coluna + 1);
-  });
-
-  test("MC, MR, M+ e M- ficam na mesma linha, e nenhuma outra tecla ocupa essa linha", () => {
-    const memoria = ["memory-clear", "memory-recall", "memory-add", "memory-subtract"].map((c) => POSICOES.get(c));
-    const linha = memoria[0].linha;
-    assert.ok(memoria.every((pos) => pos.linha === linha && pos.linhaFim === linha + 1));
-    const outras = TODAS.filter((chave) => !chave.startsWith("memory-") && POSICOES.get(chave).linha === linha);
-    assert.deepEqual(outras, []);
-  });
-
-  test("o 0 ocupa duas colunas (4 e 5) na linha 6, e o . fica ao lado dele", () => {
-    const zero = POSICOES.get("0");
-    assert.equal(zero.linha, 6);
-    assert.equal(zero.coluna, 4);
-    assert.equal(zero.colunaFim, 6);
-    assert.equal(POSICOES.get(".").coluna, 6);
-    assert.equal(POSICOES.get(".").linha, 6);
-  });
-
-  test("as regras da grade de 7 colunas estão só no bloco de 768px: o CSS base (mobile) não tem grid-area nem display: contents", () => {
-    assert.doesNotMatch(CSS_BASE, /grid-area|display:\s*contents/);
-    assert.match(CSS_DESKTOP, /\.panel\s*\{[^}]*display:\s*grid;[^}]*repeat\(7,\s*var\(--cell\)\)/);
-    assert.match(CSS_DESKTOP, /\.scientific > button\s*\{\s*padding:\s*0;/);
-  });
-
-  test("o ADR 0001 existe e registra a limitação de tabulação, com o follow-up CALC-19", () => {
+  test("o ADR 0001 existe, registra 4 colunas no bloco científico e não menciona 3 colunas", () => {
     const adr = path.join(ROOT, "docs", "adr", "0001-teclado-desktop-por-grade-css.md");
     assert.ok(fs.existsSync(adr), "precisa existir docs/adr/0001-teclado-desktop-por-grade-css.md");
     const texto = fs.readFileSync(adr, "utf8");
     assert.match(texto, /tabulação/);
     assert.match(texto, /segue o DOM/);
     assert.match(texto, /CALC-19/);
+    assert.match(texto, /4 colunas/);
+    assert.doesNotMatch(texto, /3 colunas/);
   });
 
   test("o topo de src/keypad.js não afirma que a ordem na tela é a de tabulação no desktop, e aponta para o ADR", () => {
@@ -3895,7 +3910,7 @@ describe("CALC-24: teclado, foco e estrutura do MR", () => {
   test("index.html tem o botão MR antes do M+, na linha da memória, fora do teclado, com rótulo que anuncia a operação", () => {
     assert.match(
       HTML_SOURCE,
-      /<div class="scientific">\s*(?:<button type="button" id="memory-clear"[^>]*>MC<\/button>\s*)?<button type="button" id="memory-recall" class="memory-recall" data-action="memory-recall" aria-label="Recuperar memória \(MR\)">MR<\/button>\s*<button type="button" id="memory-add"/,
+      /<div class="memory">\s*(?:<button type="button" id="memory-clear"[^>]*>MC<\/button>\s*)?<button type="button" id="memory-recall" class="memory-recall" data-action="memory-recall" aria-label="Recuperar memória \(MR\)">MR<\/button>\s*<button type="button" id="memory-add"/,
     );
   });
 
@@ -4059,7 +4074,7 @@ describe("CALC-33: teclado, foco e estrutura do tan", () => {
   test("index.html tem o botão tan na linha da memória (fora do teclado), com rótulo que anuncia a operação", () => {
     assert.match(
       HTML_SOURCE,
-      /<div class="scientific">[\s\S]*?<button type="button" id="tan-button" class="tan-add" data-action="tan" aria-label="Tangente \(tan\)">tan<\/button>[\s\S]*?<\/div>\s*<div class="keypad">/,
+      /<div class="scientific">[\s\S]*?<button type="button" id="tan-button" class="tan-add" data-action="tan" aria-label="Tangente \(tan\)">tan<\/button>[\s\S]*?<\/div>\s*<div class="memory">/,
     );
   });
 
@@ -4145,7 +4160,7 @@ describe("CALC-25: teclado, foco e estrutura do MC", () => {
   test("index.html tem o botão MC antes do MR, na linha da memória, fora do teclado, com rótulo que anuncia a operação", () => {
     assert.match(
       HTML_SOURCE,
-      /<div class="scientific">\s*<button type="button" id="memory-clear" class="memory-clear" data-action="memory-clear" aria-label="Limpar memória \(MC\)">MC<\/button>\s*<button type="button" id="memory-recall"/,
+      /<div class="memory">\s*<button type="button" id="memory-clear" class="memory-clear" data-action="memory-clear" aria-label="Limpar memória \(MC\)">MC<\/button>\s*<button type="button" id="memory-recall"/,
     );
   });
 
@@ -4717,7 +4732,7 @@ describe("CALC-39: teclado, foco e estrutura do x!", () => {
   test("index.html tem o botão x! na grade científica (fora do teclado), com rótulo que anuncia a operação", () => {
     assert.match(
       HTML_SOURCE,
-      /<div class="scientific">[\s\S]*?<button type="button" id="factorial-button" class="factorial-add" data-action="factorial" aria-label="Fatorial \(x!\)">x!<\/button>[\s\S]*?<\/div>\s*<div class="keypad">/,
+      /<div class="scientific">[\s\S]*?<button type="button" id="factorial-button" class="factorial-add" data-action="factorial" aria-label="Fatorial \(x!\)">x!<\/button>[\s\S]*?<\/div>\s*<div class="memory">/,
     );
   });
 
@@ -4875,7 +4890,7 @@ describe("CALC-29: teclado, foco e estrutura do xʸ", () => {
   test("index.html tem o botão xʸ na linha da memória (fora do teclado), depois do tan, com rótulo que anuncia a operação", () => {
     assert.match(
       HTML_SOURCE,
-      /<div class="scientific">[\s\S]*?<button type="button" id="tan-button"[^>]*>tan<\/button>\s*<button type="button" id="power-button" class="power-add" data-action="power" aria-label="Elevar à potência \(xʸ\)">xʸ<\/button>[\s\S]*?<\/div>\s*<div class="keypad">/,
+      /<div class="scientific">[\s\S]*?<button type="button" id="tan-button"[^>]*>tan<\/button>\s*<button type="button" id="power-button" class="power-add" data-action="power" aria-label="Elevar à potência \(xʸ\)">xʸ<\/button>[\s\S]*?<\/div>\s*<div class="memory">/,
     );
   });
 
@@ -4914,7 +4929,7 @@ describe("CALC-68: EXP no teclado físico, na tela e no CSS", () => {
   test("index.html tem o botão EXP na linha de funções, logo depois do e, com rótulo que anuncia a operação", () => {
     assert.match(
       HTML_SOURCE,
-      /<div class="scientific">[\s\S]*?<button type="button" id="e-button"[^>]*>e<\/button>\s*<button type="button" id="exp-button" class="exp-add" data-action="exp" aria-label="Expoente de base 10 \(EXP, ×10ˣ\)">EXP<\/button>[\s\S]*?<\/div>\s*<div class="keypad">/,
+      /<div class="scientific">[\s\S]*?<button type="button" id="e-button"[^>]*>e<\/button>\s*<button type="button" id="exp-button" class="exp-add" data-action="exp" aria-label="Expoente de base 10 \(EXP, ×10ˣ\)">EXP<\/button>[\s\S]*?<\/div>\s*<div class="memory">/,
     );
   });
 
@@ -5198,7 +5213,7 @@ describe("CALC-35: histórico, teclado, foco e estrutura do ln", () => {
   test("index.html tem o botão ln na linha da memória (fora do teclado), logo depois do log, com rótulo que anuncia a operação", () => {
     assert.match(
       HTML_SOURCE,
-      /<div class="scientific">[\s\S]*?<button type="button" id="log-button"[^>]*>log<\/button>\s*<button type="button" id="ln-button" class="ln-add" data-action="ln" aria-label="Logaritmo natural \(ln\)">ln<\/button>[\s\S]*?<\/div>\s*<div class="keypad">/,
+      /<div class="scientific">[\s\S]*?<button type="button" id="log-button"[^>]*>log<\/button>\s*<button type="button" id="ln-button" class="ln-add" data-action="ln" aria-label="Logaritmo natural \(ln\)">ln<\/button>[\s\S]*?<\/div>\s*<div class="memory">/,
     );
   });
 
@@ -5491,18 +5506,9 @@ describe("CALC-72: casos de borda de copiar e colar o visor", () => {
   });
 });
 
-// CALC-19: ordem de tabulação no desktop. A partir de 768px os 40 botões do teclado ficam no .keypad, na ordem visual
-// (de cima para baixo e, na mesma linha, da esquerda para a direita). Abaixo de 768px vale a marcação de index.html.
-// Não há tabindex: o Tab segue a ordem do DOM. Os testes simulam o Tab a partir do display (ordemDeTab) sobre os nós montados a partir do HTML real.
-const LINHAS_VISUAIS = [
-  ["MC", "MR", "M+", "AC", "+/-", "%", "÷"],
-  ["M-", "x²", "log", "7", "8", "9", "×"],
-  ["ln", "sen", "cos", "4", "5", "6", "−"],
-  ["tan", "xʸ", "π", "1", "2", "3", "+"],
-  ["e", "EXP", "1/x", "0", ".", "="],
-  ["x!", "√x", "(", "⌫"],
-  [")", "Ans"],
-];
+// CALC-19 e CALC-21: ordem de tabulação. Os três blocos (científico, memória e numérico) ficam empilhados na ordem do DOM, que é a da tela,
+// então o Tab segue essa ordem em qualquer largura, sem JavaScript que mexa nos botões. Não há tabindex.
+// Os testes simulam o Tab a partir do display (ordemDeTab) sobre os nós montados a partir do HTML real.
 
 // Foco do documento mínimo (activeElement). Como no navegador, mover um nó com o foco (appendChild) tira o foco dele.
 // Zerado por montarCalculadoraNaLargura, que monta uma calculadora nova.
@@ -5600,32 +5606,41 @@ function botoesDoTrecho(trecho) {
   );
 }
 
-// Os dois contêineres do painel de index.html, com os botões na marcação original.
+// Os três blocos do painel de index.html (científico, memória e numérico), com os botões na marcação original.
 function painelDoHtml(html) {
   const painel = html.slice(html.indexOf('<div class="panel">'), html.indexOf('</main>'));
   const scientific = criarBotaoOuContainer("div", { class: "scientific" });
+  const memory = criarBotaoOuContainer("div", { class: "memory" });
   const keypad = criarBotaoOuContainer("div", { class: "keypad" });
-  const trechoCientifico = painel.slice(painel.indexOf('<div class="scientific">'), painel.indexOf('<div class="keypad">'));
+  const trechoCientifico = painel.slice(
+    painel.indexOf('<div class="scientific">'),
+    painel.indexOf('<div class="memory">'),
+  );
+  const trechoMemoria = painel.slice(painel.indexOf('<div class="memory">'), painel.indexOf('<div class="keypad">'));
   const trechoTeclado = painel.slice(painel.indexOf('<div class="keypad">'));
   for (const botao of botoesDoTrecho(trechoCientifico)) {
     scientific.appendChild(botao);
   }
+  for (const botao of botoesDoTrecho(trechoMemoria)) {
+    memory.appendChild(botao);
+  }
   for (const botao of botoesDoTrecho(trechoTeclado)) {
     keypad.appendChild(botao);
   }
-  return { scientific, keypad };
+  return { scientific, memory, keypad };
 }
 
-// Documento mínimo: os dois contêineres, os botões por id (os de função são buscados pelo id) e o restante como elementos vazios.
+// Documento mínimo: os três blocos, os botões por id (os de função são buscados pelo id) e o restante como elementos vazios.
 function documentoDoPainel(painel) {
-  const todos = () => [...botoesDescendentes(painel.scientific), ...botoesDescendentes(painel.keypad)];
+  const todos = () => todosOsBotoes(painel);
   const ouvintes = {};
+  const blocos = { ".scientific": painel.scientific, ".memory": painel.memory, ".keypad": painel.keypad };
   return {
     ouvintes,
     get activeElement() {
       return focoDoDocumento.ativo;
     },
-    querySelector: (seletor) => (seletor === ".scientific" ? painel.scientific : seletor === ".keypad" ? painel.keypad : null),
+    querySelector: (seletor) => blocos[seletor] ?? null,
     getElementById: (id) => todos().find((botao) => botao.id === id) ?? createElementMock("div"),
     createElement: (tagName) => createElementMock(tagName),
     addEventListener(tipo, ouvinte) {
@@ -5674,6 +5689,7 @@ function montarCalculadoraNaLargura(largura) {
   raiz.appendChild(display);
   raiz.appendChild(area);
   area.appendChild(painel.scientific);
+  area.appendChild(painel.memory);
   area.appendChild(painel.keypad);
   const janela = janelaComLargura(largura);
   const doc = documentoDoPainel(painel);
@@ -5753,9 +5769,7 @@ function percorrerTabAPartirDoDisplay(calc) {
 
 // Clica no botão com o rótulo dado (qualquer um dos dois contêineres) e devolve o texto do visor.
 function clicarNoRotulo(calc, rotulo) {
-  const botao = [...botoesDescendentes(calc.scientific), ...botoesDescendentes(calc.keypad)].find(
-    (candidato) => candidato.textContent === rotulo,
-  );
+  const botao = todosOsBotoes(calc).find((candidato) => candidato.textContent === rotulo);
   assert.ok(botao, `botão ${rotulo} não encontrado`);
   botao.click();
   return calc.app.getState().current;
@@ -5769,9 +5783,13 @@ function sequenciaDe(calc, rotulos) {
   return texto;
 }
 
-// Os 40 botões do teclado (funções e teclado numérico), na ordem do documento, em qualquer largura.
+// Os 40 botões do teclado (científico, memória e numérico), na ordem do documento.
 function todosOsBotoes(calc) {
-  return [...botoesDescendentes(calc.scientific), ...botoesDescendentes(calc.keypad)];
+  return [
+    ...botoesDescendentes(calc.scientific),
+    ...botoesDescendentes(calc.memory),
+    ...botoesDescendentes(calc.keypad),
+  ];
 }
 
 // Clica em cada um dos 40 botões e confere que o efeito é o da própria ação do botão: o motor (handleButton) aplicado
@@ -5793,18 +5811,10 @@ function confereCadaBotao(calc) {
   }
 }
 
-// A ordem do DOM confere com a largura: visual (com o .keypad reunido) a partir de 768px, e a de index.html abaixo.
+// A ordem do Tab é a do DOM em qualquer largura: científico, memória e numérico, como em index.html (que é a ordem da tela).
 function confereOrdemDaLargura(calc, largura) {
   const original = painelDoHtml(HTML_SOURCE);
-  if (largura >= 768) {
-    assert.deepEqual(percorrerTabAPartirDoDisplay(calc), LINHAS_VISUAIS.flat(), `largura ${largura}`);
-  } else {
-    assert.deepEqual(
-      percorrerTabAPartirDoDisplay(calc),
-      [...rotulos(botoesDescendentes(original.scientific)), ...rotulos(botoesDescendentes(original.keypad))],
-      `largura ${largura}`,
-    );
-  }
+  assert.deepEqual(percorrerTabAPartirDoDisplay(calc), rotulos(todosOsBotoes(original)), `largura ${largura}`);
 }
 
 // Próximo botão de um Tab a partir do botão que tem o foco agora.
@@ -5816,56 +5826,11 @@ function proximoNoTab(calc) {
 }
 
 describe("CALC-19: ordem de tabulação do teclado no desktop", () => {
-  test("a partir de 768px, Tab a partir do display percorre os 40 botões na ordem derivada das posições: de cima para baixo e, na linha, da esquerda para a direita", () => {
+  test("Tab a partir do display percorre os 40 botões na ordem do DOM, que é a da tela: científico, memória e numérico, em 768px", () => {
     const calc = montarCalculadoraNaLargura(768);
     const ordemDoTab = percorrerTabAPartirDoDisplay(calc);
-    const ordemPelaGrade = botoesDescendentes(calc.keypad)
-      .map((botao) => ({
-        rotulo: botao.textContent,
-        linha: Number(botao.style.gridRow),
-        coluna: parseInt(botao.style.gridColumn, 10),
-      }))
-      .sort((a, b) => a.linha - b.linha || a.coluna - b.coluna)
-      .map((item) => item.rotulo);
     assert.equal(ordemDoTab.length, 40);
-    assert.deepEqual(ordemDoTab, LINHAS_VISUAIS.flat());
-    assert.deepEqual(ordemDoTab, ordemPelaGrade);
-  });
-
-  test("cada botão fica na linha da grade que a tela mostra, e as funções saem de .scientific (que fica escondido)", () => {
-    const calc = montarCalculadoraNaLargura(1200);
-    for (const botao of botoesDescendentes(calc.keypad)) {
-      const linha = LINHAS_VISUAIS.findIndex((linhaVisual) => linhaVisual.includes(botao.textContent)) + 1;
-      assert.equal(Number(botao.style.gridRow), linha, botao.textContent);
-    }
-    assert.equal(calc.keypad.classList.contains("teclado-unico"), true);
-    assert.equal(calc.scientific.children.length, 0);
-    assert.equal(calc.scientific.style.display, "none");
-  });
-
-  test("abaixo de 768px a ordem do DOM é a de index.html: funções em .scientific, teclado em .keypad, sem posição de grade", () => {
-    const calc = montarCalculadoraNaLargura(767);
-    const original = painelDoHtml(HTML_SOURCE);
-    assert.deepEqual(rotulos(botoesDescendentes(calc.scientific)), rotulos(botoesDescendentes(original.scientific)));
-    assert.deepEqual(rotulos(botoesDescendentes(calc.keypad)), rotulos(botoesDescendentes(original.keypad)));
-    for (const botao of [...botoesDescendentes(calc.scientific), ...botoesDescendentes(calc.keypad)]) {
-      assert.equal(botao.style.gridRow, undefined, botao.textContent);
-      assert.equal(botao.style.gridColumn, undefined, botao.textContent);
-    }
-    assert.equal(calc.keypad.classList.contains("teclado-unico"), false);
-    assert.ok(!calc.scientific.style.display);
-  });
-
-  test("ao cruzar 768px nos dois sentidos, a ordem do DOM acompanha a largura atual e volta à de index.html ao sair do desktop", () => {
-    const calc = montarCalculadoraNaLargura(500);
-    const original = painelDoHtml(HTML_SOURCE);
-    calc.mudarLargura(800);
-    assert.deepEqual(rotulos(botoesDescendentes(calc.keypad)), LINHAS_VISUAIS.flat());
-    calc.mudarLargura(700);
-    assert.deepEqual(rotulos(botoesDescendentes(calc.scientific)), rotulos(botoesDescendentes(original.scientific)));
-    assert.deepEqual(rotulos(botoesDescendentes(calc.keypad)), rotulos(botoesDescendentes(original.keypad)));
-    calc.mudarLargura(1024);
-    assert.deepEqual(rotulos(botoesDescendentes(calc.keypad)), LINHAS_VISUAIS.flat());
+    assert.deepEqual(ordemDoTab, rotulos(todosOsBotoes(painelDoHtml(HTML_SOURCE))));
   });
 
   test("ao cruzar 768px nos dois sentidos, cada um dos 40 botões aciona a sua própria ação, com a ordem do Tab da largura atual", () => {
@@ -5895,18 +5860,13 @@ describe("CALC-19: ordem de tabulação do teclado no desktop", () => {
     }
   });
 
-  test("o teclado vira uma grade de 7 colunas só no desktop: 3 colunas científicas e 4 básicas, no mesmo lado dos botões", () => {
-    assert.match(CSS_DESKTOP, /\.teclado-unico\s*\{\s*grid-template-columns:\s*repeat\(3,\s*var\(--cell\)\)\s*repeat\(4,\s*var\(--cell\)\);\s*\}/);
-  });
-
-  test("com um botão focado, cruzar 768px nos dois sentidos mantém o foco nele, e o próximo Tab segue a ordem da largura nova", () => {
-    // log fica em .scientific no mobile (o Tab vai para ln) e na linha 2 da grade do desktop (o Tab vai para 7).
+  test("com um botão focado, cruzar 768px nos dois sentidos mantém o foco nele, e o próximo Tab é o botão seguinte do DOM (ln)", () => {
     const calc = montarCalculadoraNaLargura(500);
     const log = todosOsBotoes(calc).find((botao) => botao.textContent === "log");
     log.focus();
     calc.mudarLargura(800);
     assert.equal(calc.doc.activeElement, log, "foco depois de ir para 800px");
-    assert.equal(proximoNoTab(calc), "7");
+    assert.equal(proximoNoTab(calc), "ln");
     calc.mudarLargura(500);
     assert.equal(calc.doc.activeElement, log, "foco depois de voltar para 500px");
     assert.equal(proximoNoTab(calc), "ln");

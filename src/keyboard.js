@@ -9,8 +9,8 @@ const ACTION_BY_KEY = new Map(ACTIONS.flatMap((action) => (action.keys ?? []).ma
 // Ids dos botões fora do teclado numérico que têm tecla (M+, MR, MC, M-, π, x!, xʸ, ( e )): o destaque de tecla pressionada usa esta lista.
 const KEY_BUTTON_IDS = ACTIONS.filter((action) => action.keys && action.buttonId).map((action) => action.buttonId);
 
-// Ids de todos os botões fora do teclado numérico (linha de funções, memória, DEG/RAD). No desktop (CALC-19) eles também ficam
-// dentro de .keypad, então a origem do botão se lê pelo id, não pela posição no DOM.
+// Ids de todos os botões fora do teclado numérico (blocos científico e memória, e DEG/RAD). Eles não ficam dentro de .keypad,
+// então a origem do botão se lê pelo id, e o teclado numérico se lê pela posição em .keypad.
 const OUTSIDE_KEYPAD_IDS = ACTIONS.filter((action) => action.buttonId).map((action) => action.buttonId);
 
 // Botões que recebem as mesmas teclas além do teclado numérico: o destaque e o efeito de tecla pressionada usam esta lista.

@@ -32,7 +32,7 @@ function buttonValues(markup) {
 
 describe("CALC-59: a linha de funções vem do registro, na ordem da tela", () => {
   test("os 20 botões com buttonId aparecem na ordem MC, MR, M+, M-, x², log, ln, sen, cos, tan, xʸ, π, e, EXP, 1/x, x!, √x, (, ), Ans", () => {
-    assert.deepEqual(buttonIds(keypadMarkup().scientific), [
+    assert.deepEqual(buttonIds(keypadMarkup().memory + keypadMarkup().scientific), [
       "memory-clear",
       "memory-recall",
       "memory-add",
@@ -60,10 +60,11 @@ describe("CALC-59: a linha de funções vem do registro, na ordem da tela", () =
     const withButtonId = ACTIONS.filter(
       (action) => action.buttonId !== undefined && !STATIC_IN_STATUS_BAR.includes(action.id),
     );
-    assert.equal(buttonIds(keypadMarkup().scientific).length, withButtonId.length);
+    const funcoes = keypadMarkup().memory + keypadMarkup().scientific;
+    assert.equal(buttonIds(funcoes).length, withButtonId.length);
     for (const action of withButtonId) {
       assert.match(
-        keypadMarkup().scientific,
+        funcoes,
         new RegExp(`<button type="button" id="${action.buttonId}" class="[^"]+" data-action="${action.id}"`),
       );
     }
@@ -71,11 +72,12 @@ describe("CALC-59: a linha de funções vem do registro, na ordem da tela", () =
 });
 
 describe("CALC-59: o teclado numérico e a linha de funções cobrem o registro sem repetição", () => {
-  test("o teclado tem 20 botões (com ⌫) e a linha de funções 20 (com EXP e Ans): 40 no total, um por ação do registro exceto angle-unit e secondary", () => {
-    const { scientific, keypad } = keypadMarkup();
+  test("o teclado tem 20 botões (com ⌫), o científico 16 e a memória 4 (com EXP e Ans): 40 no total, um por ação do registro exceto angle-unit e secondary", () => {
+    const { scientific, memory, keypad } = keypadMarkup();
     assert.equal((keypad.match(/<button /g) ?? []).length, 20);
-    assert.equal((scientific.match(/<button /g) ?? []).length, 20);
-    const generated = buttonValues(scientific + keypad).sort();
+    assert.equal((scientific.match(/<button /g) ?? []).length, 16);
+    assert.equal((memory.match(/<button /g) ?? []).length, 4);
+    const generated = buttonValues(scientific + memory + keypad).sort();
     const generatedActions = ACTIONS.map((action) => action.id)
       .filter((id) => !STATIC_IN_STATUS_BAR.includes(id))
       .sort();
@@ -91,7 +93,7 @@ describe("CALC-59: o teclado numérico e a linha de funções cobrem o registro 
   });
 
   test("CALC-74: o nome acessível de cada botão contém o rótulo visível (WCAG 2.5.3), no teclado e na linha de funções", () => {
-    const markup = keypadMarkup().scientific + keypadMarkup().keypad;
+    const markup = keypadMarkup().memory + keypadMarkup().scientific + keypadMarkup().keypad;
     const named = [...markup.matchAll(/aria-label="([^"]+)"[^>]*>([^<]+)<\/button>/g)];
     // Os 20 da linha de funções têm aria-label; no teclado, só os que não são dígitos.
     assert.ok(named.length >= 30, `só ${named.length} botões com aria-label`);
@@ -124,7 +126,7 @@ describe("CALC-59: o teclado numérico e a linha de funções cobrem o registro 
 
   test("MC da linha de funções sai com id, classe, data-action, aria-label e o rótulo do registro", () => {
     assert.ok(
-      keypadMarkup().scientific.includes(
+      keypadMarkup().memory.includes(
         '<button type="button" id="memory-clear" class="memory-clear" data-action="memory-clear" aria-label="Limpar memória (MC)">MC</button>',
       ),
     );
@@ -133,24 +135,27 @@ describe("CALC-59: o teclado numérico e a linha de funções cobrem o registro 
 
 describe("CALC-59: o HTML final e o documento recebem o teclado gerado", () => {
   test("fillKeypadMarkup põe o markup nas duas colunas vazias de index.html", () => {
-    const html = fillKeypadMarkup('<div class="scientific"></div>\n<div class="keypad"></div>');
-    assert.ok(html.includes('<div class="scientific"><button type="button" id="memory-clear"'));
+    const html = fillKeypadMarkup('<div class="scientific"></div>\n<div class="memory"></div>\n<div class="keypad"></div>');
+    assert.ok(html.includes('<div class="memory"><button type="button" id="memory-clear"'));
+    assert.ok(html.includes('<div class="scientific"><button type="button" id="square-button"'));
     assert.ok(html.includes('<div class="keypad"><button type="button" class="btn btn-function btn-all-clear" data-action="all-clear"'));
   });
 
   test("só o AC recebe btn-all-clear; ±, % e ⌫ seguem como btn-function", () => {
-    const html = fillKeypadMarkup('<div class="scientific"></div>\n<div class="keypad"></div>');
+    const html = fillKeypadMarkup('<div class="scientific"></div>\n<div class="memory"></div>\n<div class="keypad"></div>');
     assert.equal(html.split("btn-all-clear").length - 1, 1);
     assert.ok(html.includes('class="btn btn-function" data-action="toggle-sign"'));
     assert.ok(html.includes('aria-label="Limpar (AC)"'));
   });
 
-  test("renderKeypad preenche os dois contêineres do documento", () => {
+  test("renderKeypad preenche os três contêineres do documento (científico, memória e numérico)", () => {
     const scientific = { innerHTML: "" };
+    const memory = { innerHTML: "" };
     const keypad = { innerHTML: "" };
-    const elements = { ".scientific": scientific, ".keypad": keypad };
+    const elements = { ".scientific": scientific, ".memory": memory, ".keypad": keypad };
     renderKeypad({ querySelector: (selector) => elements[selector] ?? null });
     assert.equal(scientific.innerHTML, keypadMarkup().scientific);
+    assert.equal(memory.innerHTML, keypadMarkup().memory);
     assert.equal(keypad.innerHTML, keypadMarkup().keypad);
   });
 
