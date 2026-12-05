@@ -5083,7 +5083,7 @@ describe("CALC-72: casos de borda de copiar e colar o visor", () => {
 
 // CALC-19: ordem de tabulação no desktop. A partir de 768px os 40 botões do teclado ficam no .keypad, na ordem visual
 // (de cima para baixo e, na mesma linha, da esquerda para a direita). Abaixo de 768px vale a marcação de index.html.
-// Não há tabindex: o Tab segue a ordem do DOM, então os testes leem essa ordem dos nós montados a partir do HTML real.
+// Não há tabindex: o Tab segue a ordem do DOM. Os testes simulam o Tab a partir do display (ordemDeTab) sobre os nós montados a partir do HTML real.
 const LINHAS_VISUAIS = [
   ["MC", "MR", "M+", "AC", "+/-", "%", "÷"],
   ["M-", "x²", "log", "7", "8", "9", "×"],
@@ -5236,12 +5236,61 @@ function janelaComLargura(largura) {
   };
 }
 
-// Monta a calculadora real (start de src/main.js) sobre o DOM mínimo, na largura pedida.
+// Monta a calculadora real (start de src/main.js) sobre o DOM mínimo, na largura pedida. A árvore tem o visor antes do painel,
+// como em index.html, para que o Tab possa partir do display.
 function montarCalculadoraNaLargura(largura) {
   const painel = painelDoHtml(HTML_SOURCE);
+  const display = criarBotaoOuContainer("output", { id: "display", class: "display" }, "0");
+  const raiz = criarBotaoOuContainer("main", { class: "calculator" });
+  const area = criarBotaoOuContainer("div", { class: "panel" });
+  raiz.appendChild(display);
+  raiz.appendChild(area);
+  area.appendChild(painel.scientific);
+  area.appendChild(painel.keypad);
   const janela = janelaComLargura(largura);
   const app = start(documentoDoPainel(painel), janela.win, createLocalStorage({}));
-  return { ...painel, ...janela, app };
+  return { ...painel, display, raiz, ...janela, app };
+}
+
+// Tab simulado, pelas regras de navegação sequencial do navegador: só entram elementos focáveis (button, ou qualquer nó com
+// tabindex não negativo), que não estejam desabilitados nem escondidos (display none, hidden ou inert, com a subárvore toda).
+// A ordem é a dos tabindex positivos (crescentes) primeiro e, depois, a do documento. Não é um navegador: é a regra dele aplicada à árvore montada.
+function estaEscondido(no) {
+  return no.style.display === "none" || no.getAttribute("hidden") !== null || no.getAttribute("inert") !== null;
+}
+
+function ehFocavel(no) {
+  if (no.getAttribute("disabled") !== null) {
+    return false;
+  }
+  const tabindex = no.getAttribute("tabindex");
+  if (tabindex !== null) {
+    return Number(tabindex) >= 0;
+  }
+  return no.tagName === "BUTTON";
+}
+
+function focaveisNaOrdemDoDocumento(no) {
+  if (estaEscondido(no)) {
+    return [];
+  }
+  const proprio = ehFocavel(no) ? [no] : [];
+  return [...proprio, ...no.children.flatMap(focaveisNaOrdemDoDocumento)];
+}
+
+function ordemDeTab(raiz) {
+  const focaveis = focaveisNaOrdemDoDocumento(raiz);
+  const positivo = (no) => Number(no.getAttribute("tabindex")) > 0;
+  const positivos = focaveis
+    .filter(positivo)
+    .sort((a, b) => Number(a.getAttribute("tabindex")) - Number(b.getAttribute("tabindex")));
+  return [...positivos, ...focaveis.filter((no) => !positivo(no))];
+}
+
+// Rótulos, na ordem em que um Tab sucessivo a partir do display levaria o foco. O display não é focável e vem antes de todos os botões,
+// então o percurso a partir dele é a ordem completa do Tab.
+function percorrerTabAPartirDoDisplay(calc) {
+  return ordemDeTab(calc.raiz).map((no) => no.textContent);
 }
 
 // Clica no botão com o rótulo dado (qualquer um dos dois contêineres) e devolve o texto do visor.
@@ -5290,25 +5339,20 @@ function confereCadaBotao(calc) {
 function confereOrdemDaLargura(calc, largura) {
   const original = painelDoHtml(HTML_SOURCE);
   if (largura >= 768) {
-    assert.deepEqual(rotulos(botoesDescendentes(calc.keypad)), LINHAS_VISUAIS.flat(), `largura ${largura}`);
+    assert.deepEqual(percorrerTabAPartirDoDisplay(calc), LINHAS_VISUAIS.flat(), `largura ${largura}`);
   } else {
     assert.deepEqual(
-      rotulos(botoesDescendentes(calc.scientific)),
-      rotulos(botoesDescendentes(original.scientific)),
-      `largura ${largura}`,
-    );
-    assert.deepEqual(
-      rotulos(botoesDescendentes(calc.keypad)),
-      rotulos(botoesDescendentes(original.keypad)),
+      percorrerTabAPartirDoDisplay(calc),
+      [...rotulos(botoesDescendentes(original.scientific)), ...rotulos(botoesDescendentes(original.keypad))],
       `largura ${largura}`,
     );
   }
 }
 
 describe("CALC-19: ordem de tabulação do teclado no desktop", () => {
-  test("a partir de 768px, a ordem do DOM dos botões compara com a ordem derivada das posições: de cima para baixo e, na linha, da esquerda para a direita", () => {
+  test("a partir de 768px, Tab a partir do display percorre os 40 botões na ordem derivada das posições: de cima para baixo e, na linha, da esquerda para a direita", () => {
     const calc = montarCalculadoraNaLargura(768);
-    const ordemDoDom = rotulos(botoesDescendentes(calc.keypad));
+    const ordemDoTab = percorrerTabAPartirDoDisplay(calc);
     const ordemPelaGrade = botoesDescendentes(calc.keypad)
       .map((botao) => ({
         rotulo: botao.textContent,
@@ -5317,8 +5361,9 @@ describe("CALC-19: ordem de tabulação do teclado no desktop", () => {
       }))
       .sort((a, b) => a.linha - b.linha || a.coluna - b.coluna)
       .map((item) => item.rotulo);
-    assert.deepEqual(ordemDoDom, LINHAS_VISUAIS.flat());
-    assert.deepEqual(ordemDoDom, ordemPelaGrade);
+    assert.equal(ordemDoTab.length, 40);
+    assert.deepEqual(ordemDoTab, LINHAS_VISUAIS.flat());
+    assert.deepEqual(ordemDoTab, ordemPelaGrade);
   });
 
   test("cada botão fica na linha da grade que a tela mostra, e as funções saem de .scientific (que fica escondido)", () => {
