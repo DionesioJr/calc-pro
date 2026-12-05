@@ -5080,3 +5080,266 @@ describe("CALC-72: casos de borda de copiar e colar o visor", () => {
     assert.equal(PREFERENCES_KEY in storage, false);
   });
 });
+
+// CALC-19: ordem de tabulação no desktop. A partir de 768px os 40 botões do teclado ficam no .keypad, na ordem visual
+// (de cima para baixo e, na mesma linha, da esquerda para a direita). Abaixo de 768px vale a marcação de index.html.
+// Não há tabindex: o Tab segue a ordem do DOM, então os testes leem essa ordem dos nós montados a partir do HTML real.
+const LINHAS_VISUAIS = [
+  ["MC", "MR", "M+", "AC", "+/-", "%", "÷"],
+  ["M-", "x²", "log", "7", "8", "9", "×"],
+  ["ln", "sen", "cos", "4", "5", "6", "−"],
+  ["tan", "xʸ", "π", "1", "2", "3", "+"],
+  ["e", "EXP", "1/x", "0", ".", "="],
+  ["x!", "√x", "(", "⌫"],
+  [")", "Ans"],
+];
+
+// Nó mínimo do DOM: filhos, pai, data-*, estilo, classList, ouvintes de clique com propagação (como no navegador).
+function criarBotaoOuContainer(tagName, attributes = {}, textContent = "") {
+  const dataset = {};
+  for (const [name, value] of Object.entries(attributes)) {
+    if (name.startsWith("data-")) {
+      dataset[name.slice(5)] = value;
+    }
+  }
+  return {
+    tagName: tagName.toUpperCase(),
+    id: attributes.id ?? "",
+    textContent,
+    dataset,
+    attributes: { ...attributes },
+    style: {},
+    classList: createClassList(),
+    children: [],
+    parent: null,
+    listeners: {},
+    setAttribute(name, value) {
+      this.attributes[name] = String(value);
+    },
+    getAttribute(name) {
+      return name in this.attributes ? this.attributes[name] : null;
+    },
+    addEventListener(type, listener) {
+      (this.listeners[type] ??= []).push(listener);
+    },
+    appendChild(filho) {
+      if (filho.parent) {
+        filho.parent.children = filho.parent.children.filter((outro) => outro !== filho);
+      }
+      filho.parent = this;
+      this.children.push(filho);
+      return filho;
+    },
+    querySelectorAll(seletor) {
+      assert.equal(seletor, "button");
+      return botoesDescendentes(this);
+    },
+    contains(outro) {
+      for (let no = outro; no; no = no.parent) {
+        if (no === this) {
+          return true;
+        }
+      }
+      return false;
+    },
+    closest(seletor) {
+      let no = this;
+      while (no && no.tagName !== seletor.toUpperCase()) {
+        no = no.parent;
+      }
+      return no ?? null;
+    },
+    click() {
+      const event = { target: this };
+      for (let no = this; no; no = no.parent) {
+        for (const listener of no.listeners.click ?? []) {
+          listener(event);
+        }
+      }
+    },
+  };
+}
+
+// Botões descendentes de um nó, na ordem do documento (a ordem do Tab).
+function botoesDescendentes(no) {
+  return no.children.flatMap((filho) => [...(filho.tagName === "BUTTON" ? [filho] : []), ...botoesDescendentes(filho)]);
+}
+
+function rotulos(botoes) {
+  return botoes.map((botao) => botao.textContent);
+}
+
+// Botões de um trecho de HTML (texto do botão e atributos), como o navegador os lê.
+function botoesDoTrecho(trecho) {
+  return [...trecho.matchAll(/<button([^>]*)>([^<]*)<\/button>/g)].map(([, atributos, texto]) =>
+    criarBotaoOuContainer(
+      "button",
+      Object.fromEntries([...atributos.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, nome, valor]) => [nome, valor])),
+      texto,
+    ),
+  );
+}
+
+// Os dois contêineres do painel de index.html, com os botões na marcação original.
+function painelDoHtml(html) {
+  const painel = html.slice(html.indexOf('<div class="panel">'), html.indexOf('<section class="shortcuts"'));
+  const scientific = criarBotaoOuContainer("div", { class: "scientific" });
+  const keypad = criarBotaoOuContainer("div", { class: "keypad" });
+  const trechoCientifico = painel.slice(painel.indexOf('<div class="scientific">'), painel.indexOf('<div class="keypad">'));
+  const trechoTeclado = painel.slice(painel.indexOf('<div class="keypad">'));
+  for (const botao of botoesDoTrecho(trechoCientifico)) {
+    scientific.appendChild(botao);
+  }
+  for (const botao of botoesDoTrecho(trechoTeclado)) {
+    keypad.appendChild(botao);
+  }
+  return { scientific, keypad };
+}
+
+// Documento mínimo: os dois contêineres, os botões por id (os de função são buscados pelo id) e o restante como elementos vazios.
+function documentoDoPainel(painel) {
+  const todos = () => [...botoesDescendentes(painel.scientific), ...botoesDescendentes(painel.keypad)];
+  return {
+    querySelector: (seletor) => (seletor === ".scientific" ? painel.scientific : seletor === ".keypad" ? painel.keypad : null),
+    getElementById: (id) => todos().find((botao) => botao.id === id) ?? createElementMock("div"),
+    createElement: (tagName) => createElementMock(tagName),
+    addEventListener() {},
+  };
+}
+
+// Janela com matchMedia de 768px. mudarLargura dispara o ouvinte de mudança, como o navegador faz ao cruzar o corte.
+function janelaComLargura(largura) {
+  const ouvintes = [];
+  const consulta = {
+    matches: largura >= 768,
+    addEventListener(tipo, ouvinte) {
+      if (tipo === "change") {
+        ouvintes.push(ouvinte);
+      }
+    },
+  };
+  return {
+    win: {
+      matchMedia(midia) {
+        assert.equal(midia, "(min-width: 768px)");
+        return consulta;
+      },
+      addEventListener() {},
+      getSelection: () => ({ toString: () => "" }),
+    },
+    mudarLargura(novaLargura) {
+      consulta.matches = novaLargura >= 768;
+      for (const ouvinte of ouvintes) {
+        ouvinte({ matches: consulta.matches });
+      }
+    },
+  };
+}
+
+// Monta a calculadora real (start de src/main.js) sobre o DOM mínimo, na largura pedida.
+function montarCalculadoraNaLargura(largura) {
+  const painel = painelDoHtml(HTML_SOURCE);
+  const janela = janelaComLargura(largura);
+  const app = start(documentoDoPainel(painel), janela.win, createLocalStorage({}));
+  return { ...painel, ...janela, app };
+}
+
+// Clica no botão com o rótulo dado (qualquer um dos dois contêineres) e devolve o texto do visor.
+function clicarNoRotulo(calc, rotulo) {
+  const botao = [...botoesDescendentes(calc.scientific), ...botoesDescendentes(calc.keypad)].find(
+    (candidato) => candidato.textContent === rotulo,
+  );
+  assert.ok(botao, `botão ${rotulo} não encontrado`);
+  botao.click();
+  return calc.app.getState().current;
+}
+
+function sequenciaDe(calc, rotulos) {
+  let texto = "";
+  for (const rotulo of rotulos) {
+    texto = clicarNoRotulo(calc, rotulo);
+  }
+  return texto;
+}
+
+describe("CALC-19: ordem de tabulação do teclado no desktop", () => {
+  test("a partir de 768px, a ordem do DOM dos botões compara com a ordem derivada das posições: de cima para baixo e, na linha, da esquerda para a direita", () => {
+    const calc = montarCalculadoraNaLargura(768);
+    const ordemDoDom = rotulos(botoesDescendentes(calc.keypad));
+    const ordemPelaGrade = botoesDescendentes(calc.keypad)
+      .map((botao) => ({ rotulo: botao.textContent, linha: Number(botao.style.gridRow), coluna: parseInt(botao.style.gridColumn, 10) }))
+      .sort((a, b) => a.linha - b.linha || a.coluna - b.coluna)
+      .map((item) => item.rotulo);
+    assert.deepEqual(ordemDoDom, LINHAS_VISUAIS.flat());
+    assert.deepEqual(ordemDoDom, ordemPelaGrade);
+  });
+
+  test("cada botão fica na linha da grade que a tela mostra, e as funções saem de .scientific (que fica escondido)", () => {
+    const calc = montarCalculadoraNaLargura(1200);
+    for (const botao of botoesDescendentes(calc.keypad)) {
+      const linha = LINHAS_VISUAIS.findIndex((linhaVisual) => linhaVisual.includes(botao.textContent)) + 1;
+      assert.equal(Number(botao.style.gridRow), linha, botao.textContent);
+    }
+    assert.equal(calc.keypad.classList.contains("teclado-unico"), true);
+    assert.equal(calc.scientific.children.length, 0);
+    assert.equal(calc.scientific.style.display, "none");
+  });
+
+  test("abaixo de 768px a ordem do DOM é a de index.html: funções em .scientific, teclado em .keypad, sem posição de grade", () => {
+    const calc = montarCalculadoraNaLargura(767);
+    const original = painelDoHtml(HTML_SOURCE);
+    assert.deepEqual(rotulos(botoesDescendentes(calc.scientific)), rotulos(botoesDescendentes(original.scientific)));
+    assert.deepEqual(rotulos(botoesDescendentes(calc.keypad)), rotulos(botoesDescendentes(original.keypad)));
+    for (const botao of [...botoesDescendentes(calc.scientific), ...botoesDescendentes(calc.keypad)]) {
+      assert.equal(botao.style.gridRow, undefined, botao.textContent);
+      assert.equal(botao.style.gridColumn, undefined, botao.textContent);
+    }
+    assert.equal(calc.keypad.classList.contains("teclado-unico"), false);
+    assert.ok(!calc.scientific.style.display);
+  });
+
+  test("ao cruzar 768px nos dois sentidos, a ordem do DOM acompanha a largura atual e volta à de index.html ao sair do desktop", () => {
+    const calc = montarCalculadoraNaLargura(500);
+    const original = painelDoHtml(HTML_SOURCE);
+    calc.mudarLargura(800);
+    assert.deepEqual(rotulos(botoesDescendentes(calc.keypad)), LINHAS_VISUAIS.flat());
+    calc.mudarLargura(700);
+    assert.deepEqual(rotulos(botoesDescendentes(calc.scientific)), rotulos(botoesDescendentes(original.scientific)));
+    assert.deepEqual(rotulos(botoesDescendentes(calc.keypad)), rotulos(botoesDescendentes(original.keypad)));
+    calc.mudarLargura(1024);
+    assert.deepEqual(rotulos(botoesDescendentes(calc.keypad)), LINHAS_VISUAIS.flat());
+  });
+
+  test("cada botão aciona a sua própria função no desktop e no mobile; a função de grade não aciona duas vezes (2, x² dá 4, não 16)", () => {
+    const calc = montarCalculadoraNaLargura(500);
+    assert.equal(sequenciaDe(calc, ["7", "+", "3", "="]), "10");
+    assert.equal(sequenciaDe(calc, ["AC", "3", "x²"]), "9");
+    assert.equal(sequenciaDe(calc, ["AC", "2", "x²"]), "4");
+    calc.mudarLargura(800);
+    assert.equal(sequenciaDe(calc, ["AC", "7", "+", "3", "="]), "10");
+    assert.equal(sequenciaDe(calc, ["AC", "3", "x²"]), "9");
+    assert.equal(sequenciaDe(calc, ["AC", "2", "x²"]), "4");
+  });
+
+  test("nenhum botão do teclado usa tabindex positivo: index.html, keypad.js e main.js não têm tabindex 1 ou maior", () => {
+    const fontes = [
+      HTML_SOURCE,
+      fs.readFileSync(path.join(ROOT, "src", "keypad.js"), "utf8"),
+      fs.readFileSync(path.join(ROOT, "src", "main.js"), "utf8"),
+    ].join("\n");
+    assert.doesNotMatch(fontes, /tabindex=["']?[1-9]/i);
+    assert.doesNotMatch(fontes, /tabIndex\s*=\s*[1-9]/);
+  });
+
+  test("o teclado vira uma grade de 7 colunas só no desktop: 3 colunas científicas e 4 básicas, no mesmo lado dos botões", () => {
+    assert.match(CSS_DESKTOP, /\.teclado-unico\s*\{\s*grid-template-columns:\s*repeat\(3,\s*var\(--cell\)\)\s*repeat\(4,\s*var\(--cell\)\);\s*\}/);
+  });
+
+  test("o ADR da abordagem existe e registra a decisão, as alternativas e o motivo", () => {
+    const adr = fs.readFileSync(path.join(ROOT, "docs", "adr", "0001-ordem-de-tabulacao-do-teclado-no-desktop.md"), "utf8");
+    assert.match(adr, /CALC-19/);
+    assert.match(adr, /## Decisão/);
+    assert.match(adr, /## Alternativas/);
+    assert.match(adr, /## Motivo/);
+  });
+});

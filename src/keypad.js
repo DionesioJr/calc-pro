@@ -95,3 +95,89 @@ function renderKeypad(doc) {
     keypadElement.innerHTML = keypad;
   }
 }
+
+// Desktop (CALC-19): o Tab segue a ordem do DOM, e no desktop a grade científica e o teclado são duas colunas separadas.
+// Por isso, a partir de 768px, bindDesktopKeypad põe os 40 botões no contêiner .keypad (classe teclado-unico, grade de 7 colunas),
+// na ordem visual: de cima para baixo e, na mesma linha, da esquerda para a direita. Abaixo de 768px devolve a marcação de index.html.
+// Quem chama é start() em src/main.js, uma vez, depois de renderKeypad.
+const DESKTOP_QUERY = "(min-width: 768px)";
+
+// Células de uma coluna do teclado, pela mesma regra de auto-placement do CSS: linha a linha, e o botão que não cabe na linha
+// vai para a próxima. Devolve { row, column, span } por botão; column já está deslocada por columnOffset (a grade do desktop tem 7 colunas).
+function placeCells(entries, columns, columnOffset) {
+  const cells = [];
+  let row = 1;
+  let column = 1;
+  for (const entry of entries) {
+    const span = entry.className.split(" ").includes("btn-zero") ? 2 : 1;
+    if (column + span - 1 > columns) {
+      row += 1;
+      column = 1;
+    }
+    cells.push({ row, column: columnOffset + column, span });
+    column += span;
+  }
+  return cells;
+}
+
+// Liga o desktop ao documento: aplica a disposição de acordo com a largura atual e de novo sempre que ela cruzar 768px.
+// Os botões são movidos (não recriados), então os ouvintes e os data-* de cada um continuam os mesmos.
+function bindDesktopKeypad(doc, win) {
+  const scientificElement = doc.querySelector(".scientific");
+  const keypadElement = doc.querySelector(".keypad");
+  if (!scientificElement || !keypadElement || !win || typeof win.matchMedia !== "function") {
+    return;
+  }
+  const query = win.matchMedia(DESKTOP_QUERY);
+  if (!query) {
+    return;
+  }
+
+  // Botões na marcação de index.html, na ordem do registro: é a ordem do mobile e a que volta ao sair do desktop.
+  const scientificButtons = Array.from(scientificElement.querySelectorAll("button"));
+  const keypadButtons = Array.from(keypadElement.querySelectorAll("button"));
+  if (scientificButtons.length !== FUNCTION_ROW.length || keypadButtons.length !== KEYPAD.length) {
+    return;
+  }
+
+  // Cada botão com a sua célula na grade do desktop, em ordem visual (linha, depois coluna).
+  // A grade científica ocupa as colunas 1 a 3, e o teclado as colunas 4 a 7.
+  const visual = [
+    ...placeCells(FUNCTION_ROW, 3, 0).map((cell, index) => ({ ...cell, button: scientificButtons[index] })),
+    ...placeCells(KEYPAD, 4, 3).map((cell, index) => ({ ...cell, button: keypadButtons[index] })),
+  ].sort((a, b) => a.row - b.row || a.column - b.column);
+
+  let desktop = false;
+  const apply = (matches) => {
+    if (matches && !desktop) {
+      desktop = true;
+      for (const cell of visual) {
+        cell.button.style.gridRow = String(cell.row);
+        cell.button.style.gridColumn = `${cell.column} / span ${cell.span}`;
+        keypadElement.appendChild(cell.button);
+      }
+      keypadElement.classList.add("teclado-unico");
+      scientificElement.style.display = "none";
+    } else if (!matches && desktop) {
+      desktop = false;
+      for (const cell of visual) {
+        cell.button.style.gridRow = "";
+        cell.button.style.gridColumn = "";
+      }
+      // A ordem de index.html volta por inteiro: primeiro as funções saem de .keypad, depois o teclado é recolocado na ordem dele.
+      for (const button of scientificButtons) {
+        scientificElement.appendChild(button);
+      }
+      for (const button of keypadButtons) {
+        keypadElement.appendChild(button);
+      }
+      keypadElement.classList.remove("teclado-unico");
+      scientificElement.style.display = "";
+    }
+  };
+
+  apply(query.matches);
+  if (typeof query.addEventListener === "function") {
+    query.addEventListener("change", (event) => apply(event.matches));
+  }
+}
