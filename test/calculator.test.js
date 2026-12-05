@@ -14,9 +14,9 @@ function carregarScripts(arquivos, nomes) {
   const codigo = arquivos.map((arquivo) => fs.readFileSync(path.join(SRC_DIR, arquivo), "utf8")).join("\n;\n");
   return new Function(`${codigo}\nreturn { ${nomes.join(", ")} };`)();
 }
-const { ACTIONS, deleteDigit, handleButton, initialState, showResult, fillKeypadMarkup } = carregarScripts(
+const { ACTIONS, deleteDigit, handleButton, initialState, liveExpression, showResult, fillKeypadMarkup } = carregarScripts(
   ["calculator.js", "keypad.js"],
-  ["ACTIONS", "deleteDigit", "handleButton", "initialState", "showResult", "fillKeypadMarkup"],
+  ["ACTIONS", "deleteDigit", "handleButton", "initialState", "liveExpression", "showResult", "fillKeypadMarkup"],
 );
 // HTML final: index.html com os botões gerados a partir do registro (CALC-59).
 const INDEX_HTML = fillKeypadMarkup(fs.readFileSync(path.join(SRC_DIR, "..", "index.html"), "utf8"));
@@ -1001,5 +1001,40 @@ describe("CALC-71: 10ˣ, eˣ, x³ e ʸ√x como funções secundárias", () => {
     ]);
     assert.equal(result.state.current, "4");
     assert.deepEqual(result.history, ["(3 ʸ√x 27) + 1 = 4"]);
+  });
+});
+
+describe("CALC-11: liveExpression, a regra da linha de expressão acima do visor (sem DOM)", () => {
+  test("sem operação, a linha é vazia; um número sozinho também não mostra linha", () => {
+    assert.equal(liveExpression(initialState()), "");
+    assert.equal(liveExpression(run(initialState(), [{ value: "1" }, { value: "2" }, { value: "3" }]).state), "");
+  });
+
+  test("123 + 123 sem igual: a linha mostra o texto do histórico sem o igual", () => {
+    const state = run(initialState(), [{ value: "1" }, { value: "2" }, { value: "3" }, { action: "add" }, { value: "1" }, { value: "2" }, { value: "3" }]).state;
+    assert.equal(liveExpression(state), "123 + 123");
+  });
+
+  test("(2 + 3 com o parêntese aberto: a linha mostra o grupo aberto", () => {
+    const state = run(initialState(), [{ action: "open-paren" }, { value: "2" }, { action: "add" }, { value: "3" }]).state;
+    assert.equal(liveExpression(state), "(2 + 3");
+  });
+
+  test("2 + 9 e raiz quadrada do 9: a linha mostra 2 + e não o 3 do visor", () => {
+    const state = run(initialState(), [{ value: "2" }, { action: "add" }, { value: "9" }, { action: "sqrt" }]).state;
+    assert.equal(state.current, "3");
+    assert.equal(liveExpression(state), "2 +");
+  });
+
+  test("depois de igual a linha é vazia, e um dígito novo não a recria", () => {
+    const state = run(initialState(), [{ value: "2" }, { action: "add" }, { value: "3" }, EQ]).state;
+    assert.equal(liveExpression(state), "");
+    assert.equal(liveExpression(run(state, [{ value: "5" }]).state), "");
+  });
+
+  test("com erro no visor a linha é vazia, mesmo com operação pendente", () => {
+    const state = run(initialState(), [{ value: "5" }, { action: "divide" }, { value: "0" }, EQ]).state;
+    assert.equal(state.current, "Erro");
+    assert.equal(liveExpression(state), "");
   });
 });

@@ -75,6 +75,17 @@
   color: #b35c00;
 }
 
+/* Linha de expressão acima do visor (CALC-11): a conta em curso. Mesma fonte, tamanho e cor de .history-expression (css/historico.css).
+   Sem regra de display: o atributo hidden esconde a linha quando não há expressão. */
+.live-expression {
+  padding: 0 0.5rem;
+  text-align: right;
+  font-size: 0.875rem;
+  color: #a5a5a5;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
 .display {
   display: block;
   min-height: 6rem;
