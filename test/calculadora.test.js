@@ -2076,10 +2076,20 @@ describe("CALC-21: critérios de aceite do layout mobile", () => {
     }
   });
 
-  test("CALC-22: a exceção de altura é só para 320px de largura (320x568, cerca de 37px, registrada no ADR 0001); as outras telas de celular ficam com 44px ou mais", () => {
-    const excecao = mobileButtonSide(320, 568);
-    assert.ok(excecao >= 36 && excecao < 44, `320x568: botão de ${excecao}px fora da faixa da exceção`);
+  test("CALC-22: a exceção de altura é só para celular baixo (retrato abaixo de 636px, paisagem abaixo de 375px); fora dela os botões têm 44px ou mais, e a exceção está no ADR 0001", () => {
+    // Dentro da exceção: 320x568 (a tela de 320px da ficha), 375x568 e 640x360, que o teste anterior não cobria, e 360x635 (um pixel abaixo do limite).
     for (const [width, height] of [
+      [320, 568],
+      [375, 568],
+      [640, 360],
+      [360, 635],
+    ]) {
+      const side = mobileButtonSide(width, height);
+      assert.ok(side >= 36 && side < 44, `${width}x${height}: botão de ${side}px fora da faixa da exceção`);
+    }
+    // Fora da exceção: os limites exatos (636px no retrato, 375px na paisagem) e as telas comuns de celular.
+    for (const [width, height] of [
+      [360, 636],
       [360, 640],
       [375, 667],
       [390, 844],
@@ -2087,10 +2097,10 @@ describe("CALC-21: critérios de aceite do layout mobile", () => {
       [667, 375],
       [844, 390],
     ]) {
-      assert.ok(mobileButtonSide(width, height) >= 44, `${width}x${height}: botão abaixo de 44px fora da exceção`);
+      assert.ok(mobileButtonSide(width, height) >= 44 - 1e-9, `${width}x${height}: botão abaixo de 44px fora da exceção`);
     }
     const adr = fs.readFileSync(path.join(ROOT, "docs", "adr", "0001-teclado-desktop-por-grade-css.md"), "utf8");
-    assert.match(adr, /Exceção aceita \(CALC-22\)[\s\S]*320px/);
+    assert.match(adr, /Exceção de altura \(CALC-22\)[\s\S]*636px[\s\S]*375px/);
   });
 
   test("o botão Histórico aparece só no mobile: escondido na base e visível no bloco mobile", () => {

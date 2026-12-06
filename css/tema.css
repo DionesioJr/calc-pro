@@ -131,6 +131,7 @@ body {
  * 44px em 360x640 e o visor recebe o que sobra. A largura é a da coluna (1fr), então o botão é retangular quando a
  * altura é o limite. Na paisagem, o bloco de baixo vai para o lado (ver o @media da paisagem, no fim deste arquivo).
  * O título "Calculadora" fica na linha de status, cuja altura já é --status-height; por isso não entra nesta conta.
+ * Exceção da CALC-22 (ADR 0001): abaixo de 636px de altura no retrato, ou de 375px na paisagem, a conta dá menos de 44px.
  */
 @media (max-width: 767px) {
   body {
