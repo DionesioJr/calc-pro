@@ -2076,6 +2076,23 @@ describe("CALC-21: critérios de aceite do layout mobile", () => {
     }
   });
 
+  test("CALC-22: a exceção de altura é só para 320px de largura (320x568, cerca de 37px, registrada no ADR 0001); as outras telas de celular ficam com 44px ou mais", () => {
+    const excecao = mobileButtonSide(320, 568);
+    assert.ok(excecao >= 36 && excecao < 44, `320x568: botão de ${excecao}px fora da faixa da exceção`);
+    for (const [width, height] of [
+      [360, 640],
+      [375, 667],
+      [390, 844],
+      [414, 896],
+      [667, 375],
+      [844, 390],
+    ]) {
+      assert.ok(mobileButtonSide(width, height) >= 44, `${width}x${height}: botão abaixo de 44px fora da exceção`);
+    }
+    const adr = fs.readFileSync(path.join(ROOT, "docs", "adr", "0001-teclado-desktop-por-grade-css.md"), "utf8");
+    assert.match(adr, /Exceção aceita \(CALC-22\)[\s\S]*320px/);
+  });
+
   test("o botão Histórico aparece só no mobile: escondido na base e visível no bloco mobile", () => {
     assert.match(CSS_SOURCE, /\.history-open,\s*\.history-close\s*\{\s*display:\s*none;\s*\}/);
     assert.match(MOBILE_CSS, /\.history-open\s*\{[^}]*display:\s*inline-flex;[^}]*\}/);

@@ -34,6 +34,7 @@ Essa é a única forma que cumpre, ao mesmo tempo, os três blocos em ordem no D
 
 - **Tabulação:** segue o DOM, que é a ordem da tela: científico de cima para baixo, memória e numérico. A limitação aceita na CALC-16 e a correção da CALC-19 são resolvidas por esta decisão.
 - **Zero:** ocupa uma coluna em todas as larguras. Mudança visível no celular, onde o 0 era largo.
-- **Celular em pé em telas baixas:** com 10 linhas e gap de 8px, em 320x568 os botões caem para cerca de 37px, abaixo dos 44px do critério de toque (não é coberto pelos testes). Em 360x640 ficam com 44,4px.
+- **Celular em pé em telas baixas:** com 10 linhas e gap de 8px, em 320x568 os botões caem para cerca de 37px (37,2px), abaixo dos 44px decididos para a altura. Em 360x640 ficam com 44,4px.
+- **Exceção aceita (CALC-22):** quem decidiu a ficha aceitou uma exceção **só para telas de 320px de largura**. Nelas a altura do botão pode ficar abaixo de 44px (cerca de 37px em 320x568). Em qualquer outra largura, os botões continuam com 44px ou mais. O teste `em 320x568 ...` em `test/calculadora.test.js` fixa essa exceção e garante que nenhuma outra tela de celular entre nela.
 - **Paisagem:** com gap de 8px e visor de 70,4px, em 667x375 os botões ficam com 44,1px. Com o visor de 72px (4.5rem), ficariam com 43,8px.
 - **Não verificado em navegador:** a aritmética das grades e das fórmulas de `--cell` foi conferida pelos testes de texto. A renderização em 1440x900, em 390x844 e em 667x375 (paisagem) ainda precisa de checagem visual.
