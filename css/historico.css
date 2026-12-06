@@ -156,17 +156,28 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Ações (Limpar histórico) sempre visíveis no fim da coluna (CALC-24): não encolhem, para a rolagem da lista não as mover. */
 .history-actions {
   display: flex;
+  flex: none;
   flex-direction: column;
   align-items: center;
   gap: 0.5rem;
 }
 
-/* Painel de ações (hidden) some quando não há cálculos, inclusive o botão de limpar. */
+/* Quando o atributo hidden está presente, o bloco (ações ou confirmação) some. */
 .history-actions[hidden],
 .history-confirm[hidden] {
   display: none;
+}
+
+/* Histórico vazio: o JS põe hidden no bloco Limpar (como antes do CALC-24), e abaixo de 1024px ele continua escondido.
+ * A partir de 1024px, na coluna da direita, o bloco fica sempre à vista, mesmo sem cálculos (CALC-24).
+ * Vem depois da regra [hidden] acima para vencer a cascata de mesma especificidade. */
+@media (min-width: 1024px) {
+  .history-actions[hidden] {
+    display: flex;
+  }
 }
 
 /* Ação secundária: contorno cinza, sem preenchimento, menor que os botões da calculadora. */

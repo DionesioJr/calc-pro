@@ -195,11 +195,6 @@ function createCalculator({ storage = {}, charWidthEm = CHAR_WIDTH_EM } = {}) {
   const historyPanel = createElementMock("section");
   const historyOpenButton = createElementMock("button");
   const historyCloseButton = createElementMock("button");
-  // Legenda de atalhos (CALC-18): botão do título e wrapper da lista começam recolhidos, como no HTML.
-  const shortcutsToggleElement = createElementMock("button");
-  shortcutsToggleElement.setAttribute("aria-expanded", "false");
-  const shortcutsBodyElement = createElementMock("div");
-  shortcutsBodyElement.hidden = true;
   const calculatorMain = createElementMock("main");
   // MC fica fora do teclado, antes do MR na linha da memória, como em index.html.
   const memoryClearElement = createElementMock("button");
@@ -328,8 +323,6 @@ function createCalculator({ storage = {}, charWidthEm = CHAR_WIDTH_EM } = {}) {
     "history-panel": historyPanel,
     "history-open": historyOpenButton,
     "history-close": historyCloseButton,
-    "shortcuts-toggle": shortcutsToggleElement,
-    "shortcuts-body": shortcutsBodyElement,
     calculator: calculatorMain,
     "memory-clear": memoryClearElement,
     "memory-recall": memoryRecallElement,
@@ -645,10 +638,6 @@ function createCalculator({ storage = {}, charWidthEm = CHAR_WIDTH_EM } = {}) {
     clickClear,
     tapHistoryOpen,
     tapHistoryClose,
-    // Legenda de atalhos (CALC-18): clique no botão do título e estado que a interface mostra.
-    tapShortcutsToggle: () => shortcutsToggleElement.dispatch("click"),
-    shortcutsExpanded: () => shortcutsToggleElement.getAttribute("aria-expanded"),
-    shortcutsBodyHidden: () => shortcutsBodyElement.hidden,
     historyClear,
     panelShown: () => historyPanel.classList.contains("is-open"),
     openButtonExpanded: () => historyOpenButton.getAttribute("aria-expanded"),
@@ -1942,6 +1931,14 @@ describe("CALC-20: casos de borda do histórico reformulado", () => {
   test("o botão Limpar não aparece quando o histórico é carregado vazio, mesmo com dado corrompido", () => {
     const calc = createCalculator({ storage: { [HISTORY_KEY]: "{não é json" } });
     assert.equal(calc.historyActionsHidden(), true);
+  });
+
+  test("a partir de 1024px, o bloco Limpar aparece mesmo com histórico vazio: regra desktop para .history-actions[hidden] (CALC-24)", () => {
+    assert.match(CSS_FILES[3], /@media \(min-width: 1024px\) \{\s*\.history-actions\[hidden\]\s*\{\s*display:\s*flex;\s*\}\s*\}/);
+  });
+
+  test("abaixo de 1024px o bloco Limpar não tem regra própria: segue o hidden do JS, como antes do CALC-24", () => {
+    assert.doesNotMatch(CSS_FILES[3], /\.history-list\[hidden\]\s*~\s*\.history-actions/);
   });
 
   test("itens sem o separador ' = ' não entram no histórico ao carregar: texto solto é descartado e não vira resultado vazio", () => {
@@ -4349,10 +4346,7 @@ describe("CALC-42: critérios de aceite dos atalhos das funções avançadas", (
 
   test("lista de atalhos na tela: section com título e uma tecla (kbd) para cada atalho", () => {
     assert.match(HTML_SOURCE, /<section class="shortcuts" aria-labelledby="shortcuts-title">/);
-    assert.match(
-      HTML_SOURCE,
-      /<h2 id="shortcuts-title" class="shortcuts-title"><button type="button" id="shortcuts-toggle" class="shortcuts-toggle" aria-expanded="false" aria-controls="shortcuts-body">Atalhos de teclado<span class="shortcuts-toggle-icon" aria-hidden="true">▾<\/span><\/button><\/h2>/,
-    );
+    assert.match(HTML_SOURCE, /<h2 id="shortcuts-title" class="shortcuts-title">Atalhos de teclado<\/h2>/);
     assert.ok(HTML_SOURCE.includes("<kbd>(</kbd> <kbd>)</kbd>"));
     for (const key of ["^", "p", "!", "m", "_", "r", "c"]) {
       assert.ok(HTML_SOURCE.includes(`<kbd>${key}</kbd>`), `atalho ${key} na lista`);
@@ -4367,35 +4361,19 @@ describe("CALC-42: critérios de aceite dos atalhos das funções avançadas", (
   });
 });
 
-// CALC-18: a legenda de atalhos começa recolhida no desktop e abre e fecha pelo botão do título.
-describe("CALC-18: legenda de atalhos recolhível", () => {
-  // As nove teclas da legenda (parênteses contam como uma).
-  const SHORTCUT_KEYS = ["(", "^", "p", "!", "m", "_", "r", "c", "E"];
+// CALC-24: a legenda de atalhos fica sempre aberta no desktop: sem botão de recolher, sem [hidden], sem rolagem própria.
+describe("CALC-24: legenda de atalhos fixa e sempre aberta", () => {
+  const HISTORY_JS = fs.readFileSync(path.join(ROOT, "src", "history.js"), "utf8");
+  const HISTORICO = CSS_FILES[3];
+  const HISTORICO_1024 = HISTORICO.slice(HISTORICO.indexOf("@media (min-width: 1024px)")).split("@media (max-width: 767px)")[0];
 
-  test("começa recolhida: botão com aria-expanded=\"false\" e corpo da lista com hidden", () => {
-    const calc = createCalculator({ storage: {} });
-    assert.equal(calc.shortcutsExpanded(), "false");
-    assert.equal(calc.shortcutsBodyHidden(), true);
-    assert.match(HTML_SOURCE, /<div id="shortcuts-body" class="shortcuts-body" hidden>/);
+  test("não há botão de recolher nem atributo hidden na lista de atalhos", () => {
+    assert.doesNotMatch(HTML_SOURCE, /shortcuts-toggle|shortcuts-body|aria-expanded="false" aria-controls/);
+    assert.match(HTML_SOURCE, /<dl class="shortcuts-list">/);
   });
 
-  test("clique no botão abre a lista e um segundo clique fecha, com aria-expanded acompanhando", () => {
-    const calc = createCalculator({ storage: {} });
-    calc.tapShortcutsToggle();
-    assert.equal(calc.shortcutsExpanded(), "true");
-    assert.equal(calc.shortcutsBodyHidden(), false);
-    calc.tapShortcutsToggle();
-    assert.equal(calc.shortcutsExpanded(), "false");
-    assert.equal(calc.shortcutsBodyHidden(), true);
-  });
-
-  test("[hidden] vence o display da lista: a regra .shortcuts-body[hidden] fica no CSS", () => {
-    assert.match(CSS_SOURCE, /\.shortcuts-body\[hidden\]\s*\{\s*display:\s*none;\s*\}/);
-  });
-
-  test("o botão tem foco visível e o ícone ▾ fica fora do nome acessível (aria-hidden)", () => {
-    assert.match(CSS_SOURCE, /\.shortcuts-toggle:focus-visible\s*\{[^}]*outline:/);
-    assert.match(HTML_SOURCE, /<span class="shortcuts-toggle-icon" aria-hidden="true">▾<\/span>/);
+  test("a legenda não tem regra de recolher no CSS: sem [hidden] nem seta do título", () => {
+    assert.doesNotMatch(CSS_SOURCE, /\.shortcuts-toggle|\.shortcuts-body/);
   });
 
   test("tamanho de 13px nos nomes e descrições e cor #a5a5a5 sobre o fundo preto não mudaram", () => {
@@ -4403,21 +4381,46 @@ describe("CALC-18: legenda de atalhos recolhível", () => {
     assert.match(CSS_SOURCE, /\.shortcuts\s*\{[^}]*color:\s*#a5a5a5;[^}]*\}/);
   });
 
-  test("cada um dos nove atalhos dá o mesmo resultado com a legenda aberta ou fechada", () => {
-    // Uma calculadora por vez: o harness compartilha o estado de src/main.js entre instâncias (ver a nota no teste de copiar e colar),
-    // então a segunda calculadora criada passaria a receber as teclas da primeira. Lê-se o resultado da fechada antes de criar a aberta.
-    for (const key of SHORTCUT_KEYS) {
-      const closed = createCalculator({ storage: {} });
-      closed.type("2", key);
-      const displayFechada = closed.display();
-      const memoriaFechada = closed.memoryValue();
-
-      const opened = createCalculator({ storage: {} });
-      opened.tapShortcutsToggle();
-      opened.type("2", key);
-      assert.equal(opened.display(), displayFechada, `display com o atalho ${key}`);
-      assert.equal(opened.memoryValue(), memoriaFechada, `memória com o atalho ${key}`);
+  // Cada atalho da legenda tem de dar o mesmo resultado que o botão correspondente. A legenda agora fica sempre aberta,
+  // então não há clique antes de digitar. EXP (E) não tem botão no harness: ele é conferido pelo próprio resultado,
+  // 2 E 3 = 2000 (mesmo padrão de 1 EXP 3 nos testes de EXP).
+  test("cada um dos nove atalhos dá o mesmo resultado que o botão correspondente, com a legenda sempre aberta", () => {
+    const pares = [
+      ["(", "("],
+      ["^", "xʸ"],
+      ["p", "π"],
+      ["!", "x!"],
+      ["m", "M+"],
+      ["_", "M-"],
+      ["r", "MR"],
+      ["c", "MC"],
+    ];
+    // Uma calculadora por vez: o harness compartilha o estado de src/main.js entre instâncias, então se lê o resultado
+    // de uma antes de criar a outra.
+    for (const [tecla, botao] of pares) {
+      const porTecla = createCalculator({ storage: {} }).type("2", tecla, "3", "=");
+      const porBotao = createCalculator({ storage: {} }).press("2", botao, "3", "=");
+      assert.equal(porTecla, porBotao, `atalho ${tecla} contra o botão ${botao}`);
     }
+    assert.equal(createCalculator({ storage: {} }).type("2", "E", "3", "="), "2000");
+  });
+
+  test("o bloco do botão Limpar começa escondido no HTML e o JS o esconde só com histórico vazio (desktop mostra pelo CSS)", () => {
+    assert.match(HTML_SOURCE, /<div id="history-actions" class="history-actions" hidden>/);
+    assert.match(HISTORY_JS, /historyActions\.hidden = items\.length === 0;/);
+  });
+
+  test("o bloco do botão Limpar não encolhe e fica no fim da coluna, com a lista rolando acima dele (desktop)", () => {
+    assert.match(HISTORICO, /\.history-actions\s*\{[^}]*flex:\s*none;[^}]*\}/);
+    assert.match(HISTORICO_1024, /\.history-list\s*\{[^}]*flex:\s*1\s+1\s+auto;[^}]*min-height:\s*0;[^}]*\}/);
+  });
+
+  test("as nove teclas da legenda seguem na lista (um kbd para cada atalho)", () => {
+    for (const key of ["^", "p", "!", "m", "_", "r", "c", "E"]) {
+      assert.ok(HTML_SOURCE.includes(`<kbd>${key}</kbd>`), `atalho ${key} na lista`);
+    }
+    // Nove linhas na legenda (parênteses contam como uma), a mesma quantidade de antes da mudança.
+    assert.equal((HTML_SOURCE.match(/<dt>/g) || []).length, 9);
   });
 });
 
