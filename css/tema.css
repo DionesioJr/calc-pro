@@ -87,7 +87,7 @@ body {
     border-radius: 1.5rem;
   }
 
-  /* Entre 768px e 1023px: uma coluna só, calculadora em cima e histórico embaixo, centralizados. */
+  /* Entre 768px e 899px: uma coluna só, calculadora em cima e histórico embaixo, centralizados. */
   .layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -103,11 +103,11 @@ body {
   }
 }
 
-/* A partir de 1024px: o .layout vira um painel único, de largura fixa de 1200px (teto do bloco de 768px),
+/* A partir de 900px: o .layout vira um painel único, de largura fixa de 1200px (teto do bloco de 768px),
  * centralizado na horizontal e na vertical pelo body. Coluna da esquerda: calculadora (360px). Coluna da direita:
  * histórico, com os atalhos no fim dela, ocupando o resto do painel (posição e altura em historico.css). A altura
  * da linha vem da calculadora. */
-@media (min-width: 1024px) {
+@media (min-width: 900px) {
   .layout {
     width: min(1200px, 100%);
     grid-template-columns: 360px minmax(0, 1fr);

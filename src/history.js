@@ -116,7 +116,7 @@ function renderHistory() {
   historyList.replaceChildren(...items);
   historyList.hidden = items.length === 0;
   historyEmpty.hidden = items.length > 0;
-  // Sem nenhum cálculo, o bloco Limpar fica escondido; no desktop o CSS (historico.css, a partir de 1024px) o mostra.
+  // Sem nenhum cálculo, o bloco Limpar fica escondido; no desktop o CSS (historico.css, a partir de 900px) o mostra.
   if (historyActions) {
     historyActions.hidden = items.length === 0;
   }
