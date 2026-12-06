@@ -20,7 +20,8 @@
     padding: 1rem;
     border-radius: 1.5rem;
     background: #000000;
-    box-shadow: 0 0 0 1px #333333;
+    /* Destaque sutil do painel contra o fundo cinza (mesma sombra da calculadora, em tema.css). */
+    box-shadow: 0 0 0 1px #333333, 0 8px 24px #000000;
   }
 
   /* Atalhos dentro da coluna do histórico: o gap da coluna já separa, e a legenda não encolhe. */

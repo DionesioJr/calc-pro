@@ -1,6 +1,5 @@
-// Testes da identidade visual dos painéis (CALC-10): título "Calculadora" visível acima do visor e destaque sutil
-// (box-shadow) nos dois painéis, sem alterar a paleta. Leitura por regex do HTML e do CSS-fonte.
-// Sem dependências: rodar com `npm test` (node --test, Node 18+).
+// Testes do CALC-10: título "Calculadora" no painel da calculadora, contorno/sombra nos dois painéis
+// e paleta sem cores novas. Sem dependências: rodar com `npm test` (node --test, Node 18+).
 
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
@@ -10,30 +9,72 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const HTML_SOURCE = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+
+// Os arquivos de css/ na ordem em que index.html os carrega: essa ordem é a cascata.
+const CSS_FILES = ["tema.css", "display.css", "teclado.css", "historico.css"].map((name) =>
+  fs.readFileSync(path.join(ROOT, "css", name), "utf8"),
+);
 const TEMA_CSS = fs.readFileSync(path.join(ROOT, "css", "tema.css"), "utf8");
-const HISTORICO_CSS = fs.readFileSync(path.join(ROOT, "css", "historico.css"), "utf8");
+const CSS_SOURCE = CSS_FILES.join("\n");
+
+// Cores já usadas na versão atual da paleta (inclui o laranja escuro dos estados pressionado/hover
+// e o vermelho #b3261e do botão de apagar, já documentado em teclado.css).
+const PALETTE = ["#000000", "#333333", "#686868", "#a5a5a5", "#ffffff", "#ff9f0a", "#b35c00", "#b3261e"];
+
+function escapeRegex(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// Valor da propriedade no seletor exato (ex.: ".history"), pegando a última regra que a declara, como a cascata faz.
+function propValue(selector, prop) {
+  const rule = new RegExp(`(?:^|[\\s}])${escapeRegex(selector)}\\s*\\{([^}]*)\\}`, "g");
+  let value;
+  for (const match of CSS_SOURCE.matchAll(rule)) {
+    const decl = new RegExp(`(?:^|[\\s;])${escapeRegex(prop)}:\\s*([^;]+);`, "g");
+    for (const found of match[1].matchAll(decl)) value = found[1].trim();
+  }
+  return value;
+}
 
 describe("CALC-10: título da calculadora", () => {
   test('o painel da calculadora tem um h2 com o texto exato "Calculadora"', () => {
-    assert.match(HTML_SOURCE, /<main class="calculator"[\s\S]*?<h2 id="calculator-title" class="calculator-title">Calculadora<\/h2>/);
+    const main = HTML_SOURCE.match(/<main[\s\S]*?<\/main>/)[0];
+    assert.match(main, /<h2 id="calculator-title" class="calculator-title">Calculadora<\/h2>/);
   });
 
-  test('o título "Histórico" continua com o texto original', () => {
+  test("o título da calculadora aparece uma única vez no HTML (id não duplicado)", () => {
+    assert.equal(HTML_SOURCE.match(/id="calculator-title"/g).length, 1);
+  });
+
+  test('o título "Histórico" mantém o texto exatamente igual', () => {
     assert.match(HTML_SOURCE, /<h2 id="history-title" class="history-title">Histórico<\/h2>/);
   });
 
-  test("o título da calculadora usa o mesmo estilo de fonte do título do Histórico (1rem, peso 600, sem font-family)", () => {
-    assert.match(TEMA_CSS, /\.calculator-title\s*\{[^}]*font-size:\s*1rem;[^}]*font-weight:\s*600;[^}]*\}/);
-    assert.match(HISTORICO_CSS, /\.history-title\s*\{[^}]*font-size:\s*1rem;[^}]*font-weight:\s*600;[^}]*\}/);
-    assert.doesNotMatch(TEMA_CSS, /\.calculator-title\s*\{[^}]*font-family:/);
-    assert.doesNotMatch(HISTORICO_CSS, /\.history-title\s*\{[^}]*font-family:/);
+  test('o título da calculadora usa a mesma tag e as mesmas propriedades de fonte do "Histórico"', () => {
+    assert.match(HTML_SOURCE, /<h2 id="calculator-title"/);
+    for (const prop of ["font-size", "font-weight", "font-family"]) {
+      assert.equal(propValue(".calculator-title", prop), propValue(".history-title", prop), `${prop} diferente`);
+    }
+    assert.equal(propValue(".calculator-title", "font-size"), "1rem");
+    assert.equal(propValue(".calculator-title", "font-weight"), "600");
   });
 
-  test("o título da calculadora não é escondido por clip nem por position absolute", () => {
-    assert.doesNotMatch(TEMA_CSS, /\.calculator-title\s*\{[^}]*(clip|position:\s*absolute)[^}]*\}/);
+  test("o título da calculadora nunca é escondido com clip, nem no mobile nem no desktop", () => {
+    assert.doesNotMatch(TEMA_CSS, /\.calculator-title\s*\{[^}]*clip:/);
   });
 
-  test("no mobile, o título fica oculto e não entra no cálculo de --cell, para os botões não mudarem de tamanho", () => {
+  test("o título fica dentro da linha de status, em fluxo, e nunca é posicionado de forma absoluta", () => {
+    assert.match(HTML_SOURCE, /<div class="status">\s*<h2 id="calculator-title"/);
+    assert.doesNotMatch(TEMA_CSS, /\.calculator-title\s*\{[^}]*position:\s*absolute/);
+  });
+
+  test("o título encolhe e corta com reticências em vez de sobrepor os indicadores da linha de status", () => {
+    assert.equal(propValue(".calculator-title", "flex"), "1 1 auto");
+    assert.equal(propValue(".calculator-title", "min-width"), "0");
+    assert.equal(propValue(".calculator-title", "text-overflow"), "ellipsis");
+  });
+
+  test("no mobile o título fica oculto e não entra no cálculo de --cell, para os botões não mudarem de tamanho", () => {
     const mobile = TEMA_CSS.match(/@media \(max-width: 767px\) \{[\s\S]*$/)[0];
     assert.match(mobile, /\.calculator-title\s*\{\s*display:\s*none;\s*\}/);
     assert.doesNotMatch(TEMA_CSS, /--title-height/);
@@ -41,20 +82,26 @@ describe("CALC-10: título da calculadora", () => {
   });
 });
 
-describe("CALC-10: destaque dos painéis com box-shadow", () => {
-  test("o contêiner da calculadora tem box-shadow diferente de none no desktop", () => {
-    assert.match(TEMA_CSS, /@media \(min-width: 768px\)[\s\S]*?\.calculator\s*\{[^}]*box-shadow:\s*(?!none)[^;]+;[^}]*\}/);
+describe("CALC-10: contorno ou sombra nos dois painéis", () => {
+  test("o contêiner da calculadora tem box-shadow diferente de none", () => {
+    const value = propValue(".calculator", "box-shadow");
+    assert.ok(value && value !== "none", `box-shadow de .calculator: ${value}`);
   });
 
-  test("o contêiner do Histórico tem box-shadow diferente de none no desktop", () => {
-    assert.match(HISTORICO_CSS, /@media \(min-width: 768px\)[\s\S]*?\.history\s*\{[^}]*box-shadow:\s*(?!none)[^;]+;[^}]*\}/);
+  test("o contêiner do histórico tem box-shadow diferente de none", () => {
+    const value = propValue(".history", "box-shadow");
+    assert.ok(value && value !== "none", `box-shadow de .history: ${value}`);
+  });
+});
+
+describe("CALC-10: paleta inalterada", () => {
+  test("todas as cores hex do CSS já estavam na paleta atual", () => {
+    const colors = CSS_SOURCE.match(/#[0-9a-fA-F]{3,6}\b/g) ?? [];
+    const unknown = colors.filter((color) => !PALETTE.includes(color.toLowerCase()));
+    assert.deepEqual(unknown, []);
   });
 
-  test("a sombra usa só cores já presentes na paleta (sem cor nova)", () => {
-    const shadows = [...(TEMA_CSS + HISTORICO_CSS).matchAll(/box-shadow:\s*([^;]+);/g)].map((match) => match[1]);
-    assert.ok(shadows.length >= 2, "esperava uma sombra em cada painel");
-    for (const value of shadows) {
-      assert.doesNotMatch(value, /rgba?\(|hsl/, `sombra com cor fora da paleta: ${value}`);
-    }
+  test("as sombras não criam cor nova com transparência (rgba)", () => {
+    assert.doesNotMatch(CSS_SOURCE, /rgba?\(/);
   });
 });

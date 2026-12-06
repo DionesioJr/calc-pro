@@ -23,19 +23,12 @@ body {
   color: #ffffff;
 }
 
+/* Contorno e sombra sutis para separar a calculadora do fundo cinza (cores já usadas na paleta). */
 .calculator {
   width: min(360px, 100% - 2rem);
   padding: var(--pad);
   background: #000000;
-}
-
-/* Título visível do painel, entre a linha de status e o visor. Mesmo estilo do "Histórico" (historico.css). */
-.calculator-title {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
-  line-height: 1.5;
-  color: #ff9f0a;
+  box-shadow: 0 0 0 1px #333333, 0 8px 24px #000000;
 }
 
 /* Título mantido para leitores de tela; fora da área visível, como na referência iOS. */
@@ -49,6 +42,21 @@ body {
   clip: rect(0 0 0 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* Título "Calculadora": mesmo tamanho e peso do título "Histórico" (historico.css). Fica na linha de status, como item de flex
+ * que ocupa o espaço que sobra; os indicadores à direita nunca são sobrepostos, e um título longo vira reticências. */
+.calculator-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #ff9f0a;
 }
 
 /* Texto só para leitor de tela. */
@@ -88,10 +96,8 @@ body {
     max-width: 1200px;
   }
 
-  /* Destaque sutil do painel contra o fundo cinza, sem alterar a paleta (#333333 já usada nos botões). */
   .calculator {
     width: 360px;
-    box-shadow: 0 0 0 1px #333333;
   }
 }
 
