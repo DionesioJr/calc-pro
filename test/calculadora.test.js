@@ -2013,7 +2013,7 @@ const MOBILE_CSS = CSS_FILES.map((css) => (css.match(/@media \(max-width: 767px\
 // --display-min é 72 no retrato e 70.4 (4.4rem) na paisagem, onde tema.css o reduz para caber 44px.
 // Retrato (até 767px, mais alto que largo): 4 colunas e 3 espaços na largura; 10 linhas e 9 espaços na altura.
 // Paisagem (até 767px, mais largo que alto): 8 colunas e 7 espaços na largura; 5 linhas e 4 espaços na altura.
-// Acima de 767px, o desktop usa --cell fixo de 2.75rem (44px).
+// Acima de 767px, o desktop usa --cell fixo de 2.75rem (44px). O título "Calculadora" fica na linha de status (--status-height), então não entra.
 function mobileButtonSide(width, height) {
   const pad = 14;
   const gap = 8;
@@ -2069,6 +2069,7 @@ describe("CALC-21: critérios de aceite do layout mobile", () => {
       const landscape = width > height;
       const keypadHeight = (landscape ? 5 : 10) * side + (landscape ? 4 : 9) * 8;
       // Padding 14 nos dois lados, linha de status 24, visor mínimo (72, ou 70.4 na paisagem) e os blocos de teclas.
+      // O título "Calculadora" fica na própria linha de status (visível no mobile), então não ocupa altura extra.
       const displayMin = landscape ? 70.4 : 72;
       // A altura do botão é calculada para encher a viewport exatamente: a tolerância de 1e-9 só cobre o arredondamento de ponto flutuante.
       assert.ok(2 * 14 + 24 + displayMin + keypadHeight <= height + 1e-9, `${width}x${height}: teclado não cabe na altura`);
@@ -3143,7 +3144,7 @@ describe("CALC-41: estrutura e foco do botão DEG/RAD", () => {
   test("o botão DEG/RAD fica na linha de status, acima do visor (fora do teclado), como um botão nativo", () => {
     assert.match(
       HTML_SOURCE,
-      /<div class="status">[\s\S]*?<button type="button" id="angle-unit" class="angle-unit" data-action="angle-unit"[^>]*>DEG<\/button>\s*<\/div>\s*(?:<div id="live-expression"[^>]*><\/div>\s*)?<output id="display"/,
+      /<div class="status">[\s\S]*?<button type="button" id="angle-unit" class="angle-unit" data-action="angle-unit"[^>]*>DEG<\/button>\s*<\/div>\s*(?:<h2 id="calculator-title"[^>]*>Calculadora<\/h2>\s*)?(?:<div id="live-expression"[^>]*><\/div>\s*)?<output id="display"/,
     );
   });
 

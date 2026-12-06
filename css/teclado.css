@@ -1,10 +1,11 @@
 /* Três blocos de teclas, empilhados nesta ordem (a mesma do DOM, que é a da tela e a de tabulação):
    científico (4 colunas x 4 linhas, 16 teclas), memória (1 linha de 4) e numérico (4 colunas, 20 teclas, 5 linhas).
    O espaçamento é o mesmo nos quatro contêineres: var(--gap), um valor só (tema.css). */
+/* align-items: stretch faz cada bloco ocupar a largura do painel, para as colunas 1fr cobrirem tudo sem vãos. */
 .panel {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
   gap: var(--gap);
   margin-top: 0.5rem;
