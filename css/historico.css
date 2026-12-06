@@ -9,7 +9,7 @@
   display: none;
 }
 
-/* Desktop: o histórico tem a mesma largura da calculadora. Em uma coluna só (768px a 1023px), fica embaixo dela. */
+/* Desktop: o histórico tem a mesma largura da calculadora. Em uma coluna só (768px a 899px), fica embaixo dela. */
 @media (min-width: 768px) {
   .history {
     display: flex;
@@ -43,9 +43,9 @@
   }
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 900px) {
   /* Coluna da direita do painel (tema.css). Estica até a altura da linha da grade (a da calculadora), e o
-   * contain de tamanho impede que o conteúdo a aumente: a lista preenche o espaço e rola. Entre 768px e 1023px
+   * contain de tamanho impede que o conteúdo a aumente: a lista preenche o espaço e rola. Entre 768px e 899px
    * o histórico fica embaixo da calculadora, então esta regra não vale ali (a linha dele teria altura zero). */
   .history {
     grid-column: 2;
@@ -81,8 +81,8 @@
   color: #a5a5a5;
 }
 
-/* Teto de 26rem como antes: vale abaixo de 1024px (entre 768px e 1023px o painel fica embaixo da calculadora).
- * A partir de 1024px o bloco acima tira o teto. Abaixo de 768px, o mobile já põe max-height: none com .is-open. */
+/* Teto de 26rem como antes: vale abaixo de 900px (entre 768px e 899px o painel fica embaixo da calculadora).
+ * A partir de 900px o bloco acima tira o teto. Abaixo de 768px, o mobile já põe max-height: none com .is-open. */
 .history-list {
   display: flex;
   flex-direction: column;
@@ -94,9 +94,9 @@
   list-style: none;
 }
 
-/* A partir de 1024px a lista ocupa a altura que sobra na coluna e rola dentro dela (sem o limite de 26rem).
+/* A partir de 900px a lista ocupa a altura que sobra na coluna e rola dentro dela (sem o limite de 26rem).
  * Fica logo depois da regra base: a ordem vence a cascata, já que a base tem a mesma especificidade. */
-@media (min-width: 1024px) {
+@media (min-width: 900px) {
   .history-list {
     flex: 1 1 auto;
     min-height: 0;
@@ -171,10 +171,10 @@
   display: none;
 }
 
-/* Histórico vazio: o JS põe hidden no bloco Limpar (como antes do CALC-24), e abaixo de 1024px ele continua escondido.
- * A partir de 1024px, na coluna da direita, o bloco fica sempre à vista, mesmo sem cálculos (CALC-24).
+/* Histórico vazio: o JS põe hidden no bloco Limpar (como antes do CALC-24), e abaixo de 900px ele continua escondido.
+ * A partir de 900px, na coluna da direita, o bloco fica sempre à vista, mesmo sem cálculos (CALC-24).
  * Vem depois da regra [hidden] acima para vencer a cascata de mesma especificidade. */
-@media (min-width: 1024px) {
+@media (min-width: 900px) {
   .history-actions[hidden] {
     display: flex;
   }
