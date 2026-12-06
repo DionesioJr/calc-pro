@@ -4,6 +4,9 @@
 // Tamanhos menores que o padrão de 64px do .display (css/display.css), do maior para o menor.
 // O 64px é o padrão; se o texto não cabe na largura do visor, a fonte passa a 48px e depois a 40px.
 const DISPLAY_FONT_CLASSES = ["display-48", "display-40"];
+// Marca o visor enquanto a linha de expressão está à vista (CALC-28): no celular, o CSS leva o padrão de 64px a 48px,
+// porque a linha ocupa altura que o visor não tem (css/display.css).
+const DISPLAY_EXPRESSION_CLASS = "display-com-expressao";
 
 // Ids das ações binárias (+, −, ×, ÷, xʸ), tiradas do registro ACTIONS: dizem só quais botões são operadores, não fazem conta.
 const BINARY_ACTION_IDS = new Set(ACTIONS.filter((action) => action.type === "binary").map((action) => action.id));
@@ -110,16 +113,22 @@ function fitDisplay() {
 
 // Desenha o visor e os indicadores a partir do estado recebido (quem chama guarda o estado).
 function render(state) {
-  if (display) {
-    display.textContent = state.current;
-    fitDisplay();
+  // Linha de expressão (CALC-11): o texto vem do motor (liveExpression); aqui só se desenha. Escondida quando vazia.
+  const textoDaExpressao = liveExpression(state);
+  if (expressionLine) {
+    expressionLine.textContent = textoDaExpressao;
+    expressionLine.hidden = textoDaExpressao === "";
   }
 
-  // Linha de expressão (CALC-11): o texto vem do motor (liveExpression); aqui só se desenha. Escondida quando vazia.
-  if (expressionLine) {
-    const text = liveExpression(state);
-    expressionLine.textContent = text;
-    expressionLine.hidden = text === "";
+  // A classe vem antes do fitDisplay: a medição tem de ser feita com a fonte que vai aparecer (CALC-28).
+  if (display) {
+    display.textContent = state.current;
+    if (textoDaExpressao === "") {
+      display.classList.remove(DISPLAY_EXPRESSION_CLASS);
+    } else {
+      display.classList.add(DISPLAY_EXPRESSION_CLASS);
+    }
+    fitDisplay();
   }
 
   // Operador destacado (aria-pressed="true", estilizado no CSS): só enquanto o segundo número não começou.

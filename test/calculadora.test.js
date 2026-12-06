@@ -656,6 +656,8 @@ function createCalculator({ storage = {}, charWidthEm = CHAR_WIDTH_EM } = {}) {
     memoryIndicatorHidden: () => memoryIndicatorElement.hidden,
     // Linha de expressão acima do visor (CALC-11): texto e se está escondida.
     expressionLine: () => ({ text: expressionLineElement.textContent, hidden: expressionLineElement.hidden }),
+    // Classe que marca o visor enquanto a linha de expressão está à vista (CALC-28).
+    expressionClassOnDisplay: () => classes.contains("display-com-expressao"),
     memoryAddFocused: () => memoryAddElement.focused,
     memoryRecallFocused: () => memoryRecallElement.focused,
     memoryClearFocused: () => memoryClearElement.focused,
@@ -2147,6 +2149,77 @@ describe("CALC-21: critérios de aceite do layout mobile", () => {
     );
     assert.match(HTML_SOURCE, /<section class="history" id="history-panel"/);
     assert.match(HTML_SOURCE, /id="history-close"[^>]*aria-label="Fechar histórico"[^>]*>×<\/button>/);
+  });
+});
+
+// CALC-28: no celular, a linha de expressão ocupa altura que a conta de --cell não reserva, e o visor precisa caber a
+// linha dela mais a do resultado. Os números vêm de tema.css e display.css, não são repetidos aqui.
+describe("CALC-28: critérios de aceite do resultado inteiro no visor, com a linha de expressão no celular", () => {
+  const TEMA_CSS = fs.readFileSync(path.join(ROOT, "css", "tema.css"), "utf8");
+  const DISPLAY_CSS = fs.readFileSync(path.join(ROOT, "css", "display.css"), "utf8");
+  const PX_PER_REM = 16;
+  // Primeiro número com a propriedade é o retrato (.calculator no bloco mobile); o segundo é a paisagem.
+  const DISPLAY_MINS = Array.from(TEMA_CSS.matchAll(/--display-min:\s*([\d.]+)rem;/g), (m) => Number(m[1]) * PX_PER_REM);
+  const MOBILE_DISPLAY_CSS = DISPLAY_CSS.match(/@media \(max-width: 767px\) \{[\s\S]*$/)?.[0] ?? "";
+  // Valor numérico da primeira captura do padrão, ou NaN se o padrão não existe (o teste falha com mensagem clara).
+  const numeroCss = (css, padrao) => {
+    const m = css.match(padrao);
+    return m ? Number(m[1]) : Number.NaN;
+  };
+  const EXPRESSION_FONT_PX = numeroCss(DISPLAY_CSS, /\.live-expression\s*\{[^}]*font-size:\s*([\d.]+)rem;/) * PX_PER_REM;
+  const EXPRESSION_LINE_HEIGHT = numeroCss(MOBILE_DISPLAY_CSS, /\.live-expression\s*\{[^}]*line-height:\s*([\d.]+);/);
+  const RESULT_RULE = DISPLAY_CSS.match(
+    /\.display\.display-com-expressao:not\(\.display-48\):not\(\.display-40\)\s*\{[^}]*font-size:\s*([\d.]+)rem;/,
+  );
+  const RESULT_FONT_PX = (RESULT_RULE ? Number(RESULT_RULE[1]) : Number.NaN) * PX_PER_REM;
+  const RESULT_LINE_HEIGHT = numeroCss(DISPLAY_CSS, /\.display\s*\{[^}]*line-height:\s*([\d.]+);/);
+
+  test("tema.css define --display-min no retrato e na paisagem (dois valores)", () => {
+    assert.equal(DISPLAY_MINS.length, 2, `esperava 2 valores de --display-min, achei ${DISPLAY_MINS.length}`);
+  });
+
+  test("com a linha de expressão à vista no celular, o resultado vai a 48px, numa regra do bloco mobile que não toca display-48 nem display-40", () => {
+    assert.ok(RESULT_RULE, "precisa existir a regra .display.display-com-expressao:not(.display-48):not(.display-40) no mobile");
+    assert.equal(RESULT_FONT_PX, 48);
+    const inicioMobile = DISPLAY_CSS.indexOf("@media (max-width: 767px)");
+    assert.ok(inicioMobile >= 0 && DISPLAY_CSS.indexOf(RESULT_RULE[0]) > inicioMobile, "a regra precisa estar no bloco mobile");
+  });
+
+  test("em 360x800, 360x640, 390x844 e na paisagem 667x375, a altura do visor cobre a linha de expressão somada à linha do resultado", () => {
+    assert.ok(!Number.isNaN(EXPRESSION_FONT_PX) && !Number.isNaN(EXPRESSION_LINE_HEIGHT), "a linha de expressão precisa de font-size e line-height no CSS");
+    assert.ok(!Number.isNaN(RESULT_FONT_PX) && !Number.isNaN(RESULT_LINE_HEIGHT), "o resultado precisa de font-size e line-height no CSS");
+    const alturaExpressao = EXPRESSION_FONT_PX * EXPRESSION_LINE_HEIGHT;
+    const alturaResultado = RESULT_FONT_PX * RESULT_LINE_HEIGHT;
+    for (const [width, height] of [
+      [360, 800],
+      [360, 640],
+      [390, 844],
+      [667, 375],
+    ]) {
+      const reservado = width > height ? DISPLAY_MINS[1] : DISPLAY_MINS[0];
+      assert.ok(
+        reservado >= alturaExpressao + alturaResultado - 1e-9,
+        `${width}x${height}: visor reserva ${reservado}px, mas a expressão tem ${alturaExpressao}px e o resultado ${alturaResultado}px`,
+      );
+    }
+  });
+
+  test("ui.js marca o visor com display-com-expressao enquanto a linha de expressão aparece, e tira a marca quando ela some", () => {
+    const calc = createCalculator({ storage: {} });
+    assert.equal(calc.expressionClassOnDisplay(), false);
+    calc.press("1", "2", "3", "4", "5", "+", "6", "7", "8", "9", "0");
+    assert.equal(calc.expressionLine().hidden, false);
+    assert.equal(calc.expressionClassOnDisplay(), true);
+    calc.press("AC");
+    assert.equal(calc.expressionLine().hidden, true);
+    assert.equal(calc.expressionClassOnDisplay(), false);
+  });
+
+  test("borda: depois do =, a marca do visor acompanha a linha de expressão, seja ela visível ou não", () => {
+    const calc = createCalculator({ storage: {} });
+    calc.press("1", "2", "3", "4", "5", "+", "6", "7", "8", "9", "0", "=");
+    assert.equal(calc.display(), "80235");
+    assert.equal(calc.expressionClassOnDisplay(), !calc.expressionLine().hidden);
   });
 });
 

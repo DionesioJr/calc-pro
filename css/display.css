@@ -133,4 +133,16 @@
     min-height: 0;
     margin-top: auto;
   }
+
+  /* Altura de linha fixa (1.2) para a conta de altura do visor (CALC-28): sem ela, a linha herda o "normal" da fonte do sistema. */
+  .live-expression {
+    line-height: 1.2;
+  }
+
+  /* Com a linha de expressão à vista (classe display-com-expressao, marcada por ui.js), o visor encolhe para ela e o
+     resultado vai a 48px: a linha de 52.8px cabe em 55.2px (retrato) e em 53.6px (paisagem). Só muda o padrão de 64px;
+     display-48 e display-40 continuam valendo como antes. */
+  .display.display-com-expressao:not(.display-48):not(.display-40) {
+    font-size: 3rem;
+  }
 }
