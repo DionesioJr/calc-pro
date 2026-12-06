@@ -2012,7 +2012,7 @@ const MOBILE_CSS = CSS_FILES.map((css) => (css.match(/@media \(max-width: 767px\
 // Lado do botão, como tema.css calcula em --cell. Em px, com 1rem = 16px: --pad 14, --gap 4, --display-min 72, --status-height 24.
 // Retrato (até 767px, mais alto que largo): 4 colunas e 3 espaços na largura; 10 linhas e 9 espaços na altura.
 // Paisagem (até 767px, mais largo que alto): 8 colunas e 7 espaços na largura; 5 linhas e 4 espaços na altura.
-// Acima de 767px, o desktop usa --cell fixo de 2.75rem (44px). O título "Calculadora" é display: none no mobile, então não entra.
+// Acima de 767px, o desktop usa --cell fixo de 2.75rem (44px). O título "Calculadora" fica na linha de status (--status-height), então não entra.
 function mobileButtonSide(width, height) {
   const pad = 14;
   const gap = 4;

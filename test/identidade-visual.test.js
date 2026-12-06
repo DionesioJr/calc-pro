@@ -52,11 +52,15 @@ describe("CALC-10: título da calculadora", () => {
 
   test('o título da calculadora usa a mesma tag e as mesmas propriedades de fonte do "Histórico"', () => {
     assert.match(HTML_SOURCE, /<h2 id="calculator-title"/);
-    for (const prop of ["font-size", "font-weight", "font-family"]) {
+    for (const prop of ["font-size", "font-weight"]) {
       assert.equal(propValue(".calculator-title", prop), propValue(".history-title", prop), `${prop} diferente`);
     }
     assert.equal(propValue(".calculator-title", "font-size"), "1rem");
     assert.equal(propValue(".calculator-title", "font-weight"), "600");
+    // Nenhum dos dois declara font-family: ambos herdam do body. A igualdade acima seria vazia se isso não fosse verdade.
+    assert.equal(propValue(".calculator-title", "font-family"), undefined);
+    assert.equal(propValue(".history-title", "font-family"), undefined);
+    assert.match(TEMA_CSS, /body\s*\{[^}]*font-family:/);
   });
 
   test("o título da calculadora nunca é escondido com clip, nem no mobile nem no desktop", () => {
@@ -74,9 +78,10 @@ describe("CALC-10: título da calculadora", () => {
     assert.equal(propValue(".calculator-title", "text-overflow"), "ellipsis");
   });
 
-  test("no mobile o título fica oculto e não entra no cálculo de --cell, para os botões não mudarem de tamanho", () => {
+  test("no mobile o título continua visível na linha de status e não entra no cálculo de --cell, para os botões não mudarem de tamanho", () => {
     const mobile = TEMA_CSS.match(/@media \(max-width: 767px\) \{[\s\S]*$/)[0];
-    assert.match(mobile, /\.calculator-title\s*\{\s*display:\s*none;\s*\}/);
+    assert.doesNotMatch(mobile, /\.calculator-title\s*\{[^}]*display:\s*none/);
+    assert.doesNotMatch(CSS_SOURCE, /\.calculator-title\s*\{[^}]*display:\s*none/);
     assert.doesNotMatch(TEMA_CSS, /--title-height/);
     assert.match(TEMA_CSS, /var\(--display-min\)\s*-\s*var\(--status-height\)\)\s*\/\s*5\)/);
   });

@@ -128,8 +128,7 @@ body {
  * com o visor com pelo menos --display-min e a linha de status acima dele). Assim os botões não distorcem,
  * ficam com pelo menos 44px em 360x640, e o visor recebe o que sobra. Na paisagem, o bloco de baixo vai para
  * o lado (ver o @media da paisagem, no fim deste arquivo).
- * O título "Calculadora" fica oculto no mobile (display: none) para não descontar altura do teclado; por isso não
- * entra nesta conta.
+ * O título "Calculadora" fica na linha de status, cuja altura já é --status-height; por isso não entra nesta conta.
  */
 @media (max-width: 767px) {
   body {
@@ -140,10 +139,6 @@ body {
 
   .layout {
     height: 100dvh;
-  }
-
-  .calculator-title {
-    display: none;
   }
 
   .calculator {
