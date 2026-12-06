@@ -1982,8 +1982,10 @@ describe("CALC-20: estilo e estrutura do histórico reformulado", () => {
     assert.match(TEMA_768, /\.layout\s*\{[^}]*align-items:\s*start;[^}]*\}/);
   });
 
-  test("a lista rola dentro do painel com altura máxima, sem empurrar o layout", () => {
-    assert.match(CSS_SOURCE, /\.history-list\s*\{[^}]*max-height:\s*26rem;[^}]*overflow-y:\s*auto;[^}]*\}/);
+  test("a lista rola dentro do painel: teto de 26rem abaixo de 1024px e, a partir de 1024px, sem teto para caber na calculadora", () => {
+    assert.match(CSS_SOURCE, /\.history-list\s*\{[^}]*overflow-y:\s*auto;[^}]*\}/);
+    assert.match(CSS_SOURCE, /\.history-list\s*\{[^}]*max-height:\s*26rem;[^}]*\}/);
+    assert.match(CSS_SOURCE, /@media \(min-width: 1024px\)\s*\{[\s\S]*?\.history \.history-list\s*\{\s*max-height:\s*none;\s*\}/);
   });
 
   test("o resultado tem mais destaque que a expressão: fonte maior e mais grossa", () => {
@@ -2003,6 +2005,39 @@ describe("CALC-20: estilo e estrutura do histórico reformulado", () => {
 
   test("a regra [hidden] vence o display flex do painel de ações e da confirmação", () => {
     assert.match(CSS_SOURCE, /\.history-actions\[hidden\],\s*\.history-confirm\[hidden\]\s*\{\s*display:\s*none;\s*\}/);
+  });
+});
+
+// Só o bloco desktop de historico.css (até o início do mobile), para não confundir com as regras do mobile.
+const HISTORICO_DESKTOP = CSS_FILES[3].split(DESKTOP_MEDIA)[1].split("@media (max-width: 767px)")[0];
+
+describe("CALC-17: altura e barra de rolagem do histórico no desktop", () => {
+  test("o histórico estica até a altura da linha da grade e contain: size impede que o conteúdo a aumente", () => {
+    assert.match(HISTORICO_DESKTOP, /\.history\s*\{[^}]*align-self:\s*stretch;[^}]*\}/);
+    assert.match(HISTORICO_DESKTOP, /\.history\s*\{[^}]*contain:\s*size;[^}]*\}/);
+  });
+
+  test("o stretch e o contain ficam só a partir de 1024px: entre 768px e 1023px o histórico está em uma coluna e não pode ter altura zero", () => {
+    const ate1024 = HISTORICO_DESKTOP.split("@media (min-width: 1024px)")[0];
+    const de1024 = HISTORICO_DESKTOP.split("@media (min-width: 1024px)")[1] ?? "";
+    assert.doesNotMatch(ate1024, /contain:\s*size/);
+    assert.match(de1024, /contain:\s*size;/);
+  });
+
+  test("só a lista cresce e rola: cabeçalho e ações não encolhem, e a lista pode encolher abaixo do conteúdo", () => {
+    assert.match(HISTORICO_DESKTOP, /\.history-list\s*\{[^}]*flex:\s*1 1 auto;[^}]*min-height:\s*0;[^}]*\}/);
+    assert.match(HISTORICO_DESKTOP, /\.history-header,\s*\.history-actions\s*\{\s*flex:\s*none;\s*\}/);
+  });
+
+  test("a barra de rolagem da lista usa o tema escuro: polegar #333333 sobre trilho #000000, sem a barra branca padrão", () => {
+    assert.match(HISTORICO_DESKTOP, /\.history-list\s*\{[^}]*scrollbar-color:\s*#333333 #000000;[^}]*\}/);
+    assert.match(HISTORICO_DESKTOP, /\.history-list\s*\{[^}]*scrollbar-width:\s*thin;[^}]*\}/);
+    assert.doesNotMatch(CSS_SOURCE, /::-webkit-scrollbar/);
+  });
+
+  test("abaixo de 768px nenhuma regra nova da CALC-17 aparece no mobile", () => {
+    assert.doesNotMatch(MOBILE_CSS, /scrollbar-color|align-self:\s*stretch|contain:\s*size/);
+    assert.doesNotMatch(CSS_BASE, /scrollbar-color|contain:\s*size/);
   });
 });
 

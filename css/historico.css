@@ -24,6 +24,18 @@
     box-shadow: 0 0 0 1px #333333, 0 8px 24px #000000;
   }
 
+  /* Cabeçalho e ações não encolhem: só a lista cabe no espaço que sobra e rola. */
+  .history-header,
+  .history-actions {
+    flex: none;
+  }
+
+  /* Barra de rolagem no tema escuro. scrollbar-color: Chrome/Edge 121+ e Firefox. Chrome anterior à 121 mostra a barra padrão. */
+  .history-list {
+    scrollbar-width: thin;
+    scrollbar-color: #333333 #000000;
+  }
+
   /* Atalhos dentro da coluna do histórico: o gap da coluna já separa, e a legenda não encolhe. */
   .history .shortcuts {
     flex: none;
@@ -31,15 +43,20 @@
   }
 }
 
-/* A partir de 1024px: o histórico é a coluna da direita do painel (tema.css), ocupando o que sobra ao lado da
- * calculadora. contain: size faz o histórico não contribuir para a altura da linha: o painel tem a altura da
- * calculadora, com 0 ou 50 itens. A lista rola dentro da coluna (regra .history-list logo abaixo), e a legenda
- * de atalhos, no fim da coluna, expandida ou não, não muda a altura do painel. */
 @media (min-width: 1024px) {
+  /* Coluna da direita do painel (tema.css). Estica até a altura da linha da grade (a da calculadora), e o
+   * contain de tamanho impede que o conteúdo a aumente: a lista preenche o espaço e rola. Entre 768px e 1023px
+   * o histórico fica embaixo da calculadora, então esta regra não vale ali (a linha dele teria altura zero). */
   .history {
     grid-column: 2;
     width: auto;
+    align-self: stretch;
     contain: size;
+  }
+
+  /* Seletor mais específico que a base de .history-list: sem teto, a lista usa a altura do painel. */
+  .history .history-list {
+    max-height: none;
   }
 }
 
@@ -64,6 +81,8 @@
   color: #a5a5a5;
 }
 
+/* Teto de 26rem como antes: vale abaixo de 1024px (entre 768px e 1023px o painel fica embaixo da calculadora).
+ * A partir de 1024px o bloco acima tira o teto. Abaixo de 768px, o mobile já põe max-height: none com .is-open. */
 .history-list {
   display: flex;
   flex-direction: column;
