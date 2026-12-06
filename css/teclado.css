@@ -13,7 +13,7 @@
 /* Bloco científico: 4 colunas, na ordem do DOM (x², log, ln, sen, cos, tan, xʸ, π, e, EXP, 1/x, x!, √x, (, ), Ans). */
 .scientific {
   display: grid;
-  grid-template-columns: repeat(4, var(--cell));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-auto-rows: var(--cell);
   gap: var(--gap);
 }
@@ -21,7 +21,7 @@
 /* Bloco memória/limpeza: uma linha de 4 teclas (MC, MR, M+, M-), no mesmo grid de 4 colunas. */
 .memory {
   display: grid;
-  grid-template-columns: repeat(4, var(--cell));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-auto-rows: var(--cell);
   gap: var(--gap);
 }
@@ -29,7 +29,7 @@
 /* Bloco numérico: 4 colunas. Cada tecla ocupa uma célula (o 0 também), então as 5 linhas ficam completas. */
 .keypad {
   display: grid;
-  grid-template-columns: repeat(4, var(--cell));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-auto-rows: var(--cell);
   gap: var(--gap);
 }
@@ -40,7 +40,7 @@
   height: 100%;
   padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--raio-tecla);
   background: #333333;
   color: #ffffff;
   font: inherit;
@@ -67,7 +67,7 @@
 /* MC: cinza escuro e redondo, como as teclas científicas, para manter o visual que ele tinha antes da separação. */
 .memory-clear {
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--raio-tecla);
   background: #333333;
   color: #ffffff;
   font: inherit;
@@ -85,7 +85,7 @@
 .memory-recall {
   padding: 0.4rem 0.9rem;
   border: 1px solid #a5a5a5;
-  border-radius: 999px;
+  border-radius: var(--raio-tecla);
   background: transparent;
   color: #a5a5a5;
   font: inherit;
@@ -111,7 +111,7 @@
 .memory-add {
   padding: 0.4rem 0.9rem;
   border: 1px solid #a5a5a5;
-  border-radius: 999px;
+  border-radius: var(--raio-tecla);
   background: transparent;
   color: #a5a5a5;
   font: inherit;
@@ -137,7 +137,7 @@
 .memory-subtract {
   padding: 0.4rem 0.9rem;
   border: 1px solid #a5a5a5;
-  border-radius: 999px;
+  border-radius: var(--raio-tecla);
   background: transparent;
   color: #a5a5a5;
   font: inherit;
@@ -163,7 +163,7 @@
 .square-add {
   padding: 0.4rem 0.9rem;
   border: 1px solid #a5a5a5;
-  border-radius: 999px;
+  border-radius: var(--raio-tecla);
   background: transparent;
   color: #a5a5a5;
   font: inherit;
@@ -189,7 +189,7 @@
 .log-button {
   padding: 0.4rem 0.9rem;
   border: 1px solid #a5a5a5;
-  border-radius: 999px;
+  border-radius: var(--raio-tecla);
   background: transparent;
   color: #a5a5a5;
   font: inherit;
@@ -215,7 +215,7 @@
 .ln-add {
   padding: 0.4rem 0.9rem;
   border: 1px solid #a5a5a5;
-  border-radius: 999px;
+  border-radius: var(--raio-tecla);
   background: transparent;
   color: #a5a5a5;
   font: inherit;
@@ -241,7 +241,7 @@
 .sine-add {
   padding: 0.4rem 0.9rem;
   border: 1px solid #a5a5a5;
-  border-radius: 999px;
+  border-radius: var(--raio-tecla);
   background: transparent;
   color: #a5a5a5;
   font: inherit;
@@ -267,7 +267,7 @@
 .cos-add {
   padding: 0.4rem 0.9rem;
   border: 1px solid #a5a5a5;
-  border-radius: 999px;
+  border-radius: var(--raio-tecla);
   background: transparent;
   color: #a5a5a5;
   font: inherit;
@@ -293,7 +293,7 @@
 .tan-add {
   padding: 0.4rem 0.9rem;
   border: 1px solid #a5a5a5;
-  border-radius: 999px;
+  border-radius: var(--raio-tecla);
   background: transparent;
   color: #a5a5a5;
   font: inherit;
@@ -319,7 +319,7 @@
 .pi-add {
   padding: 0.4rem 0.9rem;
   border: 1px solid #a5a5a5;
-  border-radius: 999px;
+  border-radius: var(--raio-tecla);
   background: transparent;
   color: #a5a5a5;
   font: inherit;
@@ -345,7 +345,7 @@
 .e-add {
   padding: 0.4rem 0.9rem;
   border: 1px solid #a5a5a5;
-  border-radius: 999px;
+  border-radius: var(--raio-tecla);
   background: transparent;
   color: #a5a5a5;
   font: inherit;
@@ -371,7 +371,7 @@
 .exp-add {
   padding: 0.4rem 0.9rem;
   border: 1px solid #a5a5a5;
-  border-radius: 999px;
+  border-radius: var(--raio-tecla);
   background: transparent;
   color: #a5a5a5;
   font: inherit;
@@ -397,7 +397,7 @@
 .ans-add {
   padding: 0.4rem 0.9rem;
   border: 1px solid #a5a5a5;
-  border-radius: 999px;
+  border-radius: var(--raio-tecla);
   background: transparent;
   color: #a5a5a5;
   font: inherit;
@@ -423,7 +423,7 @@
 .inverse-add {
   padding: 0.4rem 0.9rem;
   border: 1px solid #a5a5a5;
-  border-radius: 999px;
+  border-radius: var(--raio-tecla);
   background: transparent;
   color: #a5a5a5;
   font: inherit;
@@ -449,7 +449,7 @@
 .factorial-add {
   padding: 0.4rem 0.9rem;
   border: 1px solid #a5a5a5;
-  border-radius: 999px;
+  border-radius: var(--raio-tecla);
   background: transparent;
   color: #a5a5a5;
   font: inherit;
@@ -475,7 +475,7 @@
 .sqrt-add {
   padding: 0.4rem 0.9rem;
   border: 1px solid #a5a5a5;
-  border-radius: 999px;
+  border-radius: var(--raio-tecla);
   background: transparent;
   color: #a5a5a5;
   font: inherit;
@@ -501,7 +501,7 @@
 .power-add {
   padding: 0.4rem 0.9rem;
   border: 1px solid #a5a5a5;
-  border-radius: 999px;
+  border-radius: var(--raio-tecla);
   background: transparent;
   color: #a5a5a5;
   font: inherit;
@@ -527,7 +527,7 @@
 .paren-add {
   padding: 0.4rem 0.9rem;
   border: 1px solid #a5a5a5;
-  border-radius: 999px;
+  border-radius: var(--raio-tecla);
   background: transparent;
   color: #a5a5a5;
   font: inherit;
@@ -641,7 +641,7 @@
   width: 100%;
   height: 100%;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--raio-tecla);
   font: inherit;
   font-size: min(2rem, calc(var(--cell) * 0.5));
   line-height: 1;
@@ -707,7 +707,7 @@
 @media (max-width: 767px) and (orientation: landscape) {
   .panel {
     display: grid;
-    grid-template-columns: repeat(8, var(--cell));
+    grid-template-columns: repeat(8, minmax(0, 1fr));
     grid-template-rows: repeat(5, var(--cell));
   }
 

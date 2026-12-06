@@ -2009,23 +2009,25 @@ describe("CALC-20: estilo e estrutura do histórico reformulado", () => {
 // Regras do mobile: o bloco @media (max-width: 767px) fica no fim de cada arquivo de css/, somados aqui.
 const MOBILE_CSS = CSS_FILES.map((css) => (css.match(/@media \(max-width: 767px\) \{[\s\S]*$/) || [""])[0]).join("\n");
 
-// Lado do botão, como tema.css calcula em --cell. Em px, com 1rem = 16px: --pad 14, --gap 4, --display-min 72, --status-height 24.
+// Altura do botão, como tema.css calcula em --cell. Em px, com 1rem = 16px: --pad 14, --gap 8, --status-height 24.
+// --display-min é 72 no retrato e 70.4 (4.4rem) na paisagem, onde tema.css o reduz para caber 44px.
 // Retrato (até 767px, mais alto que largo): 4 colunas e 3 espaços na largura; 10 linhas e 9 espaços na altura.
 // Paisagem (até 767px, mais largo que alto): 8 colunas e 7 espaços na largura; 5 linhas e 4 espaços na altura.
 // Acima de 767px, o desktop usa --cell fixo de 2.75rem (44px).
 function mobileButtonSide(width, height) {
   const pad = 14;
-  const gap = 4;
-  const displayMin = 72;
+  const gap = 8;
   const statusHeight = 24;
   if (width >= 768) {
     return 44;
   }
   if (width > height) {
+    const displayMin = 70.4;
     const byWidth = (width - 2 * pad - 7 * gap) / 8;
     const byHeight = (height - 2 * pad - 4 * gap - displayMin - statusHeight) / 5;
     return Math.min(byWidth, byHeight);
   }
+  const displayMin = 72;
   const byWidth = (width - 2 * pad - 3 * gap) / 4;
   const byHeight = (height - 2 * pad - 9 * gap - displayMin - statusHeight) / 10;
   return Math.min(byWidth, byHeight);
@@ -2039,13 +2041,13 @@ describe("CALC-21: critérios de aceite do layout mobile", () => {
     assert.match(MOBILE_CSS, /\.calculator\s*\{[^}]*width:\s*100%;[^}]*height:\s*100%;[^}]*border-radius:\s*0;[^}]*\}/);
   });
 
-  test("botões são quadrados do mesmo lado (--cell), os três blocos usam 4 colunas do mesmo lado, e o 0 ocupa uma coluna", () => {
+  test("botões têm altura --cell e largura da coluna (retangulares), os três blocos usam 4 colunas de mesma largura, e o 0 ocupa uma coluna", () => {
     assert.match(MOBILE_CSS, /\.calculator\s*\{[^}]*--cell:\s*min\(/);
-    assert.match(CSS_SOURCE, /\.keypad\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*var\(--cell\)\);[^}]*\}/);
+    assert.match(CSS_SOURCE, /\.keypad\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);[^}]*\}/);
     assert.match(CSS_SOURCE, /\.keypad\s*\{[^}]*grid-auto-rows:\s*var\(--cell\);[^}]*\}/);
-    assert.match(CSS_SOURCE, /\.scientific\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*var\(--cell\)\);[^}]*\}/);
+    assert.match(CSS_SOURCE, /\.scientific\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);[^}]*\}/);
     assert.match(CSS_SOURCE, /\.scientific\s*\{[^}]*grid-auto-rows:\s*var\(--cell\);[^}]*\}/);
-    assert.match(CSS_SOURCE, /\.memory\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*var\(--cell\)\);[^}]*\}/);
+    assert.match(CSS_SOURCE, /\.memory\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);[^}]*\}/);
     assert.doesNotMatch(CSS_SOURCE, /\.btn-zero\s*\{[^}]*grid-column:\s*span/);
   });
 
@@ -2065,9 +2067,11 @@ describe("CALC-21: critérios de aceite do layout mobile", () => {
       }
       // Retrato: 10 linhas (científico, memória e numérico empilhados) com 9 espaços. Paisagem: 5 linhas, 4 espaços.
       const landscape = width > height;
-      const keypadHeight = (landscape ? 5 : 10) * side + (landscape ? 4 : 9) * 4;
-      // Padding 14 nos dois lados, linha de status 24, visor mínimo 72 e os blocos de teclas.
-      assert.ok(2 * 14 + 24 + 72 + keypadHeight <= height, `${width}x${height}: teclado não cabe na altura`);
+      const keypadHeight = (landscape ? 5 : 10) * side + (landscape ? 4 : 9) * 8;
+      // Padding 14 nos dois lados, linha de status 24, visor mínimo (72, ou 70.4 na paisagem) e os blocos de teclas.
+      const displayMin = landscape ? 70.4 : 72;
+      // A altura do botão é calculada para encher a viewport exatamente: a tolerância de 1e-9 só cobre o arredondamento de ponto flutuante.
+      assert.ok(2 * 14 + 24 + displayMin + keypadHeight <= height + 1e-9, `${width}x${height}: teclado não cabe na altura`);
     }
   });
 
@@ -3169,7 +3173,7 @@ describe("CALC-32: teclado, foco e estrutura do cos", () => {
   });
 
   test("o cos usa o mesmo estilo de pílula cinza escuro da grade científica e foco visível com contorno branco", () => {
-    assert.match(CSS_SOURCE, /\.scientific > button\s*\{[^}]*border-radius:\s*999px;[^}]*background:\s*#333333;[^}]*\}/);
+    assert.match(CSS_SOURCE, /\.scientific > button\s*\{[^}]*border-radius:\s*var\(--raio-tecla\);[^}]*background:\s*#333333;[^}]*\}/);
     assert.match(CSS_SOURCE, /\.scientific > button:focus-visible\s*\{\s*outline:\s*3px solid #ffffff;/);
   });
 });
@@ -3701,12 +3705,12 @@ describe("CALC-23: teclado, foco e estrutura do M-", () => {
   });
 
   test("o M- usa o estilo da grade científica (cinza escuro, formato redondo) e foco visível com contorno branco", () => {
-    assert.match(CSS_SOURCE, /\.scientific > button\s*\{[^}]*border-radius:\s*999px;[^}]*background:\s*#333333;[^}]*\}/);
+    assert.match(CSS_SOURCE, /\.scientific > button\s*\{[^}]*border-radius:\s*var\(--raio-tecla\);[^}]*background:\s*#333333;[^}]*\}/);
     assert.match(CSS_SOURCE, /\.scientific > button:focus-visible\s*\{\s*outline:\s*3px solid #ffffff;/);
   });
 
   test("o bloco científico tem 4 colunas e vem antes da memória e do numérico no DOM (científico, memória, numérico)", () => {
-    assert.match(CSS_SOURCE, /\.scientific\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*var\(--cell\)\);[^}]*\}/);
+    assert.match(CSS_SOURCE, /\.scientific\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);[^}]*\}/);
     assert.match(
       HTML_SOURCE,
       /<div class="panel">\s*<div class="scientific">[\s\S]*?<\/div>\s*<div class="memory">[\s\S]*?<\/div>\s*<div class="keypad">/,
@@ -3759,16 +3763,16 @@ describe("CALC-21: três blocos de teclas, empilhados na ordem do DOM", () => {
       "ans",
     ]);
     assert.equal(CIENTIFICO.length % 4, 0);
-    assert.match(CSS_SOURCE, /\.scientific\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*var\(--cell\)\);[^}]*\}/);
+    assert.match(CSS_SOURCE, /\.scientific\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);[^}]*\}/);
   });
 
   test("o bloco memória/limpeza tem MC, MR, M+ e M- numa linha de 4 (4 colunas), e o numérico tem 20 teclas em 5 linhas de 4", () => {
     assert.deepEqual(MEMORIA, ["memory-clear", "memory-recall", "memory-add", "memory-subtract"]);
-    assert.match(CSS_SOURCE, /\.memory\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*var\(--cell\)\);[^}]*\}/);
+    assert.match(CSS_SOURCE, /\.memory\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);[^}]*\}/);
     assert.equal(NUMERICO.length, 20);
     assert.equal(NUMERICO.length % 4, 0);
     assert.equal(NUMERICO.at(-1), "backspace");
-    assert.match(CSS_SOURCE, /\.keypad\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*var\(--cell\)\);[^}]*\}/);
+    assert.match(CSS_SOURCE, /\.keypad\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);[^}]*\}/);
   });
 
   test("as 40 teclas são as da linha de funções e do numérico, sem repetição: 16 + 4 + 20", () => {
@@ -3788,7 +3792,7 @@ describe("CALC-21: três blocos de teclas, empilhados na ordem do DOM", () => {
       assert.match(corpoDe(CSS_BASE, seletor), /gap:\s*var\(--gap\);/, `${seletor} não usa var(--gap)`);
     }
     assert.equal((CSS_SOURCE.match(/--gap:/g) ?? []).length, 1, "--gap deve ser definido uma única vez");
-    assert.match(CSS_FILES[0], /:root\s*\{[^}]*--gap:\s*0\.25rem;[^}]*\}/);
+    assert.match(CSS_FILES[0], /:root\s*\{[^}]*--gap:\s*0\.5rem;[^}]*\}/);
   });
 
   test("o tamanho das teclas é --cell nos três blocos, e o 0 tem a mesma célula das outras teclas", () => {
@@ -3796,6 +3800,21 @@ describe("CALC-21: três blocos de teclas, empilhados na ordem do DOM", () => {
       assert.match(corpoDe(CSS_BASE, seletor), /grid-auto-rows:\s*var\(--cell\);/, `${seletor} sem --cell`);
     }
     assert.match(CSS_SOURCE, /\.btn\s*\{[^}]*width:\s*100%;[^}]*height:\s*100%;[^}]*\}/);
+  });
+
+  test("CALC-22: o raio das teclas é um valor só, entre 10px e 12px, e nenhuma tecla do teclado usa 999px", () => {
+    assert.equal((CSS_SOURCE.match(/--raio-tecla:/g) ?? []).length, 1, "--raio-tecla deve ser definido uma única vez");
+    assert.match(CSS_FILES[0], /:root\s*\{[^}]*--raio-tecla:\s*0\.75rem;[^}]*\}/);
+    const teclado = CSS_FILES[2];
+    assert.doesNotMatch(teclado, /border-radius:\s*999px;/);
+    // A legenda (.shortcuts kbd) não é tecla do teclado e mantém o próprio raio de 0.25rem.
+    const raiosDasTeclas = teclado.match(/border-radius:\s*var\(--raio-tecla\);/g) ?? [];
+    assert.ok(raiosDasTeclas.length >= 20, "as teclas do teclado devem usar --raio-tecla");
+  });
+
+  test("CALC-22: as teclas ocupam a largura da coluna (1fr) em todos os blocos, inclusive na paisagem do celular", () => {
+    assert.match(MOBILE_CSS, /\.panel\s*\{[^}]*grid-template-columns:\s*repeat\(8,\s*minmax\(0,\s*1fr\)\);[^}]*\}/);
+    assert.doesNotMatch(CSS_SOURCE, /grid-template-columns:\s*repeat\(\d+,\s*var\(--cell\)\)/);
   });
 
   test("o ADR 0001 existe, registra 4 colunas no bloco científico e não menciona 3 colunas", () => {
@@ -3915,7 +3934,7 @@ describe("CALC-24: teclado, foco e estrutura do MR", () => {
   });
 
   test("o MR usa o estilo da grade científica (cinza escuro, formato redondo) e foco visível com contorno branco", () => {
-    assert.match(CSS_SOURCE, /\.scientific > button\s*\{[^}]*border-radius:\s*999px;[^}]*background:\s*#333333;[^}]*\}/);
+    assert.match(CSS_SOURCE, /\.scientific > button\s*\{[^}]*border-radius:\s*var\(--raio-tecla\);[^}]*background:\s*#333333;[^}]*\}/);
     assert.match(CSS_SOURCE, /\.scientific > button:focus-visible\s*\{\s*outline:\s*3px solid #ffffff;/);
   });
 });
@@ -4165,7 +4184,7 @@ describe("CALC-25: teclado, foco e estrutura do MC", () => {
   });
 
   test("o MC usa o estilo da grade científica (cinza escuro, formato redondo) e foco visível com contorno branco", () => {
-    assert.match(CSS_SOURCE, /\.scientific > button\s*\{[^}]*border-radius:\s*999px;[^}]*background:\s*#333333;[^}]*\}/);
+    assert.match(CSS_SOURCE, /\.scientific > button\s*\{[^}]*border-radius:\s*var\(--raio-tecla\);[^}]*background:\s*#333333;[^}]*\}/);
     assert.match(CSS_SOURCE, /\.scientific > button:focus-visible\s*\{\s*outline:\s*3px solid #ffffff;/);
   });
 });
@@ -4567,7 +4586,7 @@ describe("CALC-30: estrutura e foco dos botões ( e )", () => {
   });
 
   test("os botões ( e ) têm o mesmo estilo de pílula cinza e foco visível com contorno branco", () => {
-    assert.match(CSS_SOURCE, /\.paren-add\s*\{[^}]*border-radius:\s*999px;[^}]*color:\s*#a5a5a5;[^}]*\}/);
+    assert.match(CSS_SOURCE, /\.paren-add\s*\{[^}]*border-radius:\s*var\(--raio-tecla\);[^}]*color:\s*#a5a5a5;[^}]*\}/);
     assert.match(CSS_SOURCE, /\.paren-add:focus-visible\s*\{\s*outline:\s*3px solid #ffffff;/);
   });
 
@@ -4737,7 +4756,7 @@ describe("CALC-39: teclado, foco e estrutura do x!", () => {
   });
 
   test("o x! usa o mesmo estilo de pílula cinza escuro da grade científica e foco visível com contorno branco", () => {
-    assert.match(CSS_SOURCE, /\.scientific > button\s*\{[^}]*border-radius:\s*999px;[^}]*background:\s*#333333;[^}]*\}/);
+    assert.match(CSS_SOURCE, /\.scientific > button\s*\{[^}]*border-radius:\s*var\(--raio-tecla\);[^}]*background:\s*#333333;[^}]*\}/);
     assert.match(CSS_SOURCE, /\.scientific > button:focus-visible\s*\{\s*outline:\s*3px solid #ffffff;/);
   });
 });
@@ -4934,7 +4953,7 @@ describe("CALC-68: EXP no teclado físico, na tela e no CSS", () => {
   });
 
   test("o EXP tem contorno cinza como o e, cor branca ao passar o mouse e foco visível com contorno branco", () => {
-    assert.match(CSS_SOURCE, /\.exp-add\s*\{[^}]*border-radius:\s*999px;[^}]*color:\s*#a5a5a5;[^}]*\}/);
+    assert.match(CSS_SOURCE, /\.exp-add\s*\{[^}]*border-radius:\s*var\(--raio-tecla\);[^}]*color:\s*#a5a5a5;[^}]*\}/);
     assert.match(CSS_SOURCE, /\.exp-add:hover\s*\{[^}]*color:\s*#ffffff;[^}]*\}/);
     assert.match(CSS_SOURCE, /\.exp-add:focus-visible\s*\{\s*outline:\s*3px solid #ffffff;/);
   });

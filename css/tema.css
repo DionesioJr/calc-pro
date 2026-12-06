@@ -4,12 +4,14 @@
   box-sizing: border-box;
 }
 
-/* Medidas do teclado: todos os botões são quadrados de lado --cell, separados por --gap (o mesmo nos três blocos).
- * Desktop: 4 colunas (bloco científico, memória e numérico), empilhados; --cell de 2.75rem. */
+/* Medidas do teclado: cada botão ocupa a largura da sua coluna (1fr) e tem altura --cell, com cantos de --raio-tecla
+ * (12px, entre os 10px e 12px da CALC-22). Os botões são separados por --gap (8px), o mesmo nos três blocos e no painel.
+ * Desktop: 4 colunas (bloco científico, memória e numérico), empilhados; --cell de 2.75rem (44px). */
 :root {
   --pad: 0.875rem;
-  --gap: 0.25rem;
+  --gap: 0.5rem;
   --cell: 2.75rem;
+  --raio-tecla: 0.75rem;
 }
 
 body {
@@ -106,11 +108,11 @@ body {
 
 /*
  * Mobile (até 767px). Fica no fim deste arquivo para vencer as regras base de mesma especificidade.
- * A calculadora ocupa a viewport inteira. Cada botão é um quadrado de lado --cell, que é o menor entre:
+ * A calculadora ocupa a viewport inteira. A altura de cada botão é --cell, que é o menor entre:
  * a largura (4 colunas, com 3 espaços entre elas) e a altura (10 linhas: científico, memória e numérico empilhados,
- * com o visor com pelo menos --display-min e a linha de status acima dele). Assim os botões não distorcem,
- * ficam com pelo menos 44px em 360x640, e o visor recebe o que sobra. Na paisagem, o bloco de baixo vai para
- * o lado (ver o @media da paisagem, no fim deste arquivo).
+ * com o visor com pelo menos --display-min e a linha de status acima dele). Assim os botões ficam com pelo menos
+ * 44px em 360x640 e o visor recebe o que sobra. A largura é a da coluna (1fr), então o botão é retangular quando a
+ * altura é o limite. Na paisagem, o bloco de baixo vai para o lado (ver o @media da paisagem, no fim deste arquivo).
  */
 @media (max-width: 767px) {
   body {
@@ -142,9 +144,12 @@ body {
 }
 
 /* Celular na paisagem (ver teclado.css): 2 colunas de blocos, 8 colunas e 5 linhas. Largura: 8 colunas e 7 espaços.
-   Altura: 5 linhas e 4 espaços, visor mínimo e status. Vem depois do bloco de retrato, então vence na cascata. */
+   Altura: 5 linhas e 4 espaços, visor mínimo e status. Vem depois do bloco de retrato, então vence na cascata.
+   Com o gap de 8px, a altura da paisagem em 667x375 daria 43,8px, abaixo dos 44px da CALC-21. Por isso o visor mínimo
+   cai de 4.5rem para 4.4rem só aqui (70,4px), o que dá 44,1px. O retrato não muda. */
 @media (max-width: 767px) and (orientation: landscape) {
   .calculator {
+    --display-min: 4.4rem;
     --cell: min(
       calc((100vw - 2 * var(--pad) - 7 * var(--gap)) / 8),
       calc((100dvh - 2 * var(--pad) - 4 * var(--gap) - var(--display-min) - var(--status-height)) / 5)
