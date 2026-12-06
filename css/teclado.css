@@ -652,6 +652,15 @@
   filter: brightness(0.8);
 }
 
+/* Tecla selecionada (aria-pressed="true") não escurece ao ser pressionada: o filtro escurece o fundo branco e o texto laranja
+   juntos, e a razão cai de ~4,7:1 (parado) para ~4,2:1 (pressionado, estimado à mão, abaixo de 4,5:1). O estado pressionado
+   já é o feedback. Vale para os operadores e para o xʸ (.power-add não é .btn, por isso tem a regra própria). */
+.btn[aria-pressed="true"]:active,
+.btn[aria-pressed="true"].is-pressed,
+.power-add[aria-pressed="true"]:active {
+  filter: none;
+}
+
 .btn:focus-visible {
   outline: 3px solid #ffffff;
   outline-offset: 2px;

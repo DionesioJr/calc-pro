@@ -75,6 +75,11 @@
   color: #b35c00;
 }
 
+/* Sem o escurecimento de :active quando ativa: mesmo motivo da tecla selecionada em teclado.css (texto laranja sobre branco). */
+.secondary-toggle[aria-pressed="true"]:active {
+  filter: none;
+}
+
 /* Linha de expressão acima do visor (CALC-11): a conta em curso. Mesma fonte, tamanho e cor de .history-expression (css/historico.css).
    Sem regra de display: o atributo hidden esconde a linha quando não há expressão. */
 .live-expression {
