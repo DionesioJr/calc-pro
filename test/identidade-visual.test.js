@@ -85,6 +85,12 @@ describe("CALC-10: título da calculadora", () => {
     assert.doesNotMatch(TEMA_CSS, /--title-height/);
     assert.match(TEMA_CSS, /var\(--display-min\)\s*-\s*var\(--status-height\)\)\s*\/\s*5\)/);
   });
+
+  test("no mobile o título recua para depois do botão Histórico, que é absoluto no canto superior esquerdo", () => {
+    const mobile = TEMA_CSS.match(/@media \(max-width: 767px\) \{[\s\S]*$/)[0];
+    assert.match(mobile, /\.calculator-title\s*\{[^}]*margin-left:\s*6\.5rem/);
+    assert.match(HTML_SOURCE, /<button type="button" id="history-open" class="history-open"/);
+  });
 });
 
 describe("CALC-10: contorno ou sombra nos dois painéis", () => {

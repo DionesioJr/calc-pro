@@ -157,6 +157,13 @@ body {
     padding: var(--pad);
     border-radius: 0;
   }
+
+  /* O botão Histórico é absoluto no canto superior esquerdo, na mesma altura da linha de status. O título recua
+   * para depois dele (largura do botão mais o espaço), para não ficar por baixo. Mesma largura de contêiner e
+   * mesma altura de linha: só a posição horizontal do título muda. */
+  .calculator-title {
+    margin-left: 6.5rem;
+  }
 }
 
 /* Celular na paisagem (ver teclado.css): 2 colunas de blocos, 8 colunas e 5 linhas. Largura: 8 colunas e 7 espaços.

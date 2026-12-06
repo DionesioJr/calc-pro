@@ -2067,7 +2067,7 @@ describe("CALC-21: critérios de aceite do layout mobile", () => {
       const landscape = width > height;
       const keypadHeight = (landscape ? 5 : 10) * side + (landscape ? 4 : 9) * 4;
       // Padding 14 nos dois lados, linha de status 24, visor mínimo 72 e os blocos de teclas. O título
-      // "Calculadora" fica oculto no mobile (display: none), então não ocupa altura.
+      // "Calculadora" fica na própria linha de status (visível no mobile), então não ocupa altura extra.
       assert.ok(2 * 14 + 24 + 72 + keypadHeight <= height, `${width}x${height}: teclado não cabe na altura`);
     }
   });
