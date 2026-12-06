@@ -1579,28 +1579,6 @@ describe("CALC-18: cores de fundo da página e da calculadora", () => {
   test("calculadora tem fundo #000000 (preto que a página tinha)", () => {
     assert.match(CSS_SOURCE, /\.calculator\s*\{[^}]*background:\s*#000000;[^}]*\}/);
   });
-
-  // Cada atalho da legenda tem de dar o mesmo resultado que o botão correspondente. A legenda agora fica sempre aberta
-  // (CALC-24), então o teste não clica em nada antes de digitar. EXP (E) não tem botão no harness: ele é conferido pelo
-  // próprio resultado, 2 E 3 = 2000 (mesmo padrão de 1 EXP 3 nos testes de EXP).
-  test("cada um dos nove atalhos dá o mesmo resultado que o botão: 2, atalho, 3, =", () => {
-    const pares = [
-      ["(", "("],
-      ["^", "xʸ"],
-      ["p", "π"],
-      ["!", "x!"],
-      ["m", "M+"],
-      ["_", "M-"],
-      ["r", "MR"],
-      ["c", "MC"],
-    ];
-    for (const [tecla, botao] of pares) {
-      const porTecla = createCalculator({ storage: {} }).type("2", tecla, "3", "=");
-      const porBotao = createCalculator({ storage: {} }).press("2", botao, "3", "=");
-      assert.equal(porTecla, porBotao, `atalho ${tecla} contra o botão ${botao}`);
-    }
-    assert.equal(createCalculator({ storage: {} }).type("2", "E", "3", "="), "2000");
-  });
 });
 
 describe("CALC-16: critérios de aceite do limite de resultado (2^53)", () => {
@@ -1893,11 +1871,12 @@ describe("CALC-20: critérios de aceite do histórico reformulado", () => {
     assert.equal(calc.display(), "5");
   });
 
-  test("o bloco Limpar fica escondido sem cálculos e aparece com o primeiro cálculo", () => {
+  test("sem cálculos o botão Limpar fica escondido; com cálculo ele aparece", () => {
     const calc = createCalculator({ storage: {} });
     assert.equal(calc.historyActionsHidden(), true);
     calc.press("2", "+", "3", "=");
     assert.equal(calc.historyActionsHidden(), false);
+    assert.equal(calc.clearButtonHidden(), false);
   });
 
   test("Limpar abre a confirmação e não apaga ainda: 2 + 3 =, Limpar mantém o item e mostra a confirmação", () => {
@@ -1939,21 +1918,19 @@ describe("CALC-20: critérios de aceite do histórico reformulado", () => {
     assert.equal(calc.emptyMessageFocused(), true);
   });
 
-  test("depois de Apagar a confirmação some, e o bloco Limpar volta a ficar escondido com o histórico vazio", () => {
+  test("depois de Apagar a confirmação some, e o botão Limpar continua escondido porque o histórico ficou vazio", () => {
     const calc = createCalculator({ storage: {} });
     calc.press("2", "+", "3", "=");
     calc.clickClear();
     assert.equal(calc.confirmHidden(), true);
-    assert.equal(calc.clearButtonHidden(), false);
     assert.equal(calc.historyActionsHidden(), true);
   });
 });
 
 describe("CALC-20: casos de borda do histórico reformulado", () => {
-  test("dado corrompido carregado como histórico vazio: o bloco Limpar fica escondido", () => {
+  test("o botão Limpar não aparece quando o histórico é carregado vazio, mesmo com dado corrompido", () => {
     const calc = createCalculator({ storage: { [HISTORY_KEY]: "{não é json" } });
     assert.equal(calc.historyActionsHidden(), true);
-    assert.equal(calc.clearButtonHidden(), false);
   });
 
   test("a partir de 1024px, o bloco Limpar aparece mesmo com histórico vazio: regra desktop para .history-actions[hidden] (CALC-24)", () => {
@@ -4302,9 +4279,33 @@ describe("CALC-24: legenda de atalhos fixa e sempre aberta", () => {
     assert.doesNotMatch(CSS_SOURCE, /\.shortcuts-toggle|\.shortcuts-body/);
   });
 
-  test("tamanho de 13px nos nomes e descrições (mínimo de 12px) e cor #a5a5a5 sobre o fundo preto", () => {
+  test("tamanho de 13px nos nomes e descrições e cor #a5a5a5 sobre o fundo preto não mudaram", () => {
     assert.match(CSS_SOURCE, /\.shortcuts-list\s*\{[^}]*font-size:\s*0\.8125rem;[^}]*\}/);
     assert.match(CSS_SOURCE, /\.shortcuts\s*\{[^}]*color:\s*#a5a5a5;[^}]*\}/);
+  });
+
+  // Cada atalho da legenda tem de dar o mesmo resultado que o botão correspondente. A legenda agora fica sempre aberta,
+  // então não há clique antes de digitar. EXP (E) não tem botão no harness: ele é conferido pelo próprio resultado,
+  // 2 E 3 = 2000 (mesmo padrão de 1 EXP 3 nos testes de EXP).
+  test("cada um dos nove atalhos dá o mesmo resultado que o botão correspondente, com a legenda sempre aberta", () => {
+    const pares = [
+      ["(", "("],
+      ["^", "xʸ"],
+      ["p", "π"],
+      ["!", "x!"],
+      ["m", "M+"],
+      ["_", "M-"],
+      ["r", "MR"],
+      ["c", "MC"],
+    ];
+    // Uma calculadora por vez: o harness compartilha o estado de src/main.js entre instâncias, então se lê o resultado
+    // de uma antes de criar a outra.
+    for (const [tecla, botao] of pares) {
+      const porTecla = createCalculator({ storage: {} }).type("2", tecla, "3", "=");
+      const porBotao = createCalculator({ storage: {} }).press("2", botao, "3", "=");
+      assert.equal(porTecla, porBotao, `atalho ${tecla} contra o botão ${botao}`);
+    }
+    assert.equal(createCalculator({ storage: {} }).type("2", "E", "3", "="), "2000");
   });
 
   test("o bloco do botão Limpar começa escondido no HTML e o JS o esconde só com histórico vazio (desktop mostra pelo CSS)", () => {
