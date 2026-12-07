@@ -81,6 +81,12 @@
   color: #a5a5a5;
 }
 
+/* Texto "Ainda não há cálculos" tem tabindex="-1" e recebe foco por script (src/history.js), então precisa do mesmo contorno dos outros elementos focáveis. */
+.history-empty:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+}
+
 /* Teto de 26rem como antes: vale abaixo de 900px (entre 768px e 899px o painel fica embaixo da calculadora).
  * A partir de 900px o bloco acima tira o teto. Abaixo de 768px, o mobile já põe max-height: none com .is-open. */
 .history-list {

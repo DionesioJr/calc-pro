@@ -89,6 +89,18 @@ describe("CALC-26: contraste do texto (4,5:1 no mínimo)", () => {
     }
   });
 
+  test("histórico: título, texto vazio, confirmação e atalhos sobre o preto do painel; expressão e resultado sobre o cinza do item", () => {
+    const PRETO_HISTORICO = cor(".history", "background");
+    afirmaRazao(cor(".history-title", "color"), PRETO_HISTORICO, TEXTO_MIN, "título do histórico");
+    afirmaRazao(cor(".history-empty", "color"), PRETO_HISTORICO, TEXTO_MIN, "histórico vazio");
+    afirmaRazao(cor(".history-confirm-text", "color"), PRETO_HISTORICO, TEXTO_MIN, "confirmação de limpar");
+    afirmaRazao(cor(".shortcuts", "color"), PRETO_HISTORICO, TEXTO_MIN, "atalhos");
+    afirmaRazao(cor(".shortcuts kbd", "color"), PRETO_HISTORICO, TEXTO_MIN, "tecla dos atalhos");
+    const CINZA_ITEM = cor(".history-item", "background");
+    afirmaRazao(cor(".history-expression", "color"), CINZA_ITEM, TEXTO_MIN, "expressão do item do histórico");
+    afirmaRazao(cor(".history-result", "color"), CINZA_ITEM, TEXTO_MIN, "resultado do item do histórico");
+  });
+
   test("estados selecionados (2nd ativa, operador pendente, xʸ destacado): laranja sobre branco", () => {
     const seletores = [
       '.secondary-toggle[aria-pressed="true"]',
@@ -104,14 +116,35 @@ describe("CALC-26: contraste do texto (4,5:1 no mínimo)", () => {
 describe("CALC-26: contorno de foco e estados (3:1 no mínimo)", () => {
   const PAINEL = cor(".calculator", "background");
 
-  test("contorno de foco das teclas e do 2nd/DEG contra o preto vizinho", () => {
-    for (const seletor of [".btn:focus-visible", ".secondary-toggle:focus-visible", ".angle-unit:focus-visible"]) {
+  test("contorno de foco das teclas, do 2nd/DEG e dos botões de memória contra o preto vizinho", () => {
+    const seletores = [
+      ".btn:focus-visible",
+      ".secondary-toggle:focus-visible",
+      ".angle-unit:focus-visible",
+      ".memory-add:focus-visible",
+      ".power-add:focus-visible",
+    ];
+    for (const seletor of seletores) {
       afirmaRazao(cor(seletor, "outline"), PAINEL, NAO_TEXTO_MIN, seletor);
     }
   });
 
-  test("estado selecionado (fundo branco) contra o preto vizinho", () => {
-    afirmaRazao("#ffffff", PAINEL, NAO_TEXTO_MIN, "fundo selecionado");
+  test("contorno de foco do histórico (itens, lista e texto vazio) contra o preto do painel", () => {
+    const PRETO_HISTORICO = cor(".history", "background");
+    for (const seletor of [".history-item:focus-visible", ".history-list:focus-visible", ".history-empty:focus-visible"]) {
+      afirmaRazao(cor(seletor, "outline"), PRETO_HISTORICO, NAO_TEXTO_MIN, seletor);
+    }
+  });
+
+  test("fundo de cada estado selecionado contra o preto vizinho", () => {
+    const seletores = [
+      '.secondary-toggle[aria-pressed="true"]',
+      '.btn-operator[aria-pressed="true"]',
+      '.power-add[aria-pressed="true"]',
+    ];
+    for (const seletor of seletores) {
+      afirmaRazao(cor(seletor, "background"), PAINEL, NAO_TEXTO_MIN, `fundo de ${seletor}`);
+    }
   });
 });
 
