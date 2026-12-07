@@ -1,0 +1,132 @@
+// Testes do CALC-26: contraste WCAG 2.2 AA calculado a partir das cores declaradas no CSS (não medido no navegador),
+// e estado pressionado das teclas selecionadas sem escurecimento, que deixaria o texto laranja abaixo de 4,5:1.
+// Sem dependências: rodar com `npm test` (node --test, Node 18+).
+
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const CSS_SOURCE = ["tema.css", "display.css", "teclado.css", "historico.css"]
+  .map((name) => fs.readFileSync(path.join(ROOT, "css", name), "utf8"))
+  .join("\n");
+const TECLADO_CSS = fs.readFileSync(path.join(ROOT, "css", "teclado.css"), "utf8");
+const DISPLAY_CSS = fs.readFileSync(path.join(ROOT, "css", "display.css"), "utf8");
+
+const TEXTO_MIN = 4.5;
+const NAO_TEXTO_MIN = 3;
+
+function escapeRegex(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// Último valor declarado da propriedade no seletor exato, como a cascata faz (mesma regra de identidade-visual.test.js).
+function declared(selector, prop) {
+  const rule = new RegExp(`(?:^|[\\s}])${escapeRegex(selector)}\\s*\\{([^}]*)\\}`, "g");
+  let value;
+  for (const match of CSS_SOURCE.matchAll(rule)) {
+    const decl = new RegExp(`(?:^|[\\s;])${escapeRegex(prop)}:\\s*([^;]+);`, "g");
+    for (const found of match[1].matchAll(decl)) value = found[1].trim();
+  }
+  return value;
+}
+
+function cor(selector, prop) {
+  const value = declared(selector, prop);
+  const hex = value?.match(/#[0-9a-fA-F]{6}\b/)?.[0];
+  assert.ok(hex, `${selector} sem ${prop} em hexadecimal (valor: ${value})`);
+  return hex;
+}
+
+// Luminância relativa do WCAG 2.2 (sRGB linearizado).
+function luminancia(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function razao(a, b) {
+  const [claro, escuro] = [luminancia(a), luminancia(b)].sort((x, y) => y - x);
+  return (claro + 0.05) / (escuro + 0.05);
+}
+
+// Cor como o filtro brightness(0,8) a deixa: cada canal vezes 0,8.
+function escurecida(hex) {
+  const canais = [1, 3, 5].map((i) =>
+    Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.8).toString(16).padStart(2, "0"),
+  );
+  return `#${canais.join("")}`;
+}
+
+function afirmaRazao(texto, fundo, minimo, rotulo) {
+  const valor = razao(texto, fundo);
+  assert.ok(valor >= minimo, `${rotulo}: ${texto} sobre ${fundo} dá ${valor.toFixed(2)}:1, abaixo de ${minimo}:1`);
+}
+
+describe("CALC-26: contraste do texto (4,5:1 no mínimo)", () => {
+  const PAINEL = cor(".calculator", "background");
+
+  test("visor e indicadores (M, parênteses, título) sobre o preto do painel", () => {
+    afirmaRazao(cor(".display", "color"), PAINEL, TEXTO_MIN, "visor");
+    afirmaRazao(cor(".memory-indicator", "color"), PAINEL, TEXTO_MIN, "indicador M");
+    afirmaRazao(cor(".paren-indicator", "color"), PAINEL, TEXTO_MIN, "indicador de parênteses");
+    afirmaRazao(cor(".calculator-title", "color"), PAINEL, TEXTO_MIN, "título");
+  });
+
+  test("2nd, DEG e a linha de expressão sobre o preto do painel", () => {
+    afirmaRazao(cor(".secondary-toggle", "color"), PAINEL, TEXTO_MIN, "2nd");
+    afirmaRazao(cor(".angle-unit", "color"), PAINEL, TEXTO_MIN, "DEG");
+    afirmaRazao(cor(".live-expression", "color"), PAINEL, TEXTO_MIN, "expressão");
+  });
+
+  test("teclas: cada tipo de tecla tem texto de pelo menos 4,5:1 com o próprio fundo", () => {
+    for (const tipo of [".btn-digit", ".btn-function", ".btn-operator", ".btn-all-clear"]) {
+      afirmaRazao(cor(tipo, "color"), cor(tipo, "background"), TEXTO_MIN, tipo);
+    }
+  });
+
+  test("estados selecionados (2nd ativa, operador pendente, xʸ destacado): laranja sobre branco", () => {
+    const seletores = [
+      '.secondary-toggle[aria-pressed="true"]',
+      '.btn-operator[aria-pressed="true"]',
+      '.power-add[aria-pressed="true"]',
+    ];
+    for (const seletor of seletores) {
+      afirmaRazao(cor(seletor, "color"), cor(seletor, "background"), TEXTO_MIN, seletor);
+    }
+  });
+});
+
+describe("CALC-26: contorno de foco e estados (3:1 no mínimo)", () => {
+  const PAINEL = cor(".calculator", "background");
+
+  test("contorno de foco das teclas e do 2nd/DEG contra o preto vizinho", () => {
+    for (const seletor of [".btn:focus-visible", ".secondary-toggle:focus-visible", ".angle-unit:focus-visible"]) {
+      afirmaRazao(cor(seletor, "outline"), PAINEL, NAO_TEXTO_MIN, seletor);
+    }
+  });
+
+  test("estado selecionado (fundo branco) contra o preto vizinho", () => {
+    afirmaRazao("#ffffff", PAINEL, NAO_TEXTO_MIN, "fundo selecionado");
+  });
+});
+
+describe("CALC-26: estado pressionado das teclas selecionadas", () => {
+  test("a regra de :active de tecla selecionada não aplica brightness (filter: none)", () => {
+    assert.match(
+      TECLADO_CSS,
+      /\.btn\[aria-pressed="true"\]:active,\s*\.btn\[aria-pressed="true"\]\.is-pressed,\s*\.power-add\[aria-pressed="true"\]:active\s*\{\s*filter:\s*none;\s*\}/,
+    );
+    assert.match(DISPLAY_CSS, /\.secondary-toggle\[aria-pressed="true"\]:active\s*\{\s*filter:\s*none;\s*\}/);
+  });
+
+  test("o motivo da regra: com brightness(0,8) o laranja sobre branco ficaria abaixo de 4,5:1", () => {
+    const laranja = cor('.btn-operator[aria-pressed="true"]', "color");
+    const fundo = cor('.btn-operator[aria-pressed="true"]', "background");
+    assert.ok(razao(escurecida(laranja), escurecida(fundo)) < TEXTO_MIN);
+  });
+});
