@@ -3941,8 +3941,15 @@ describe("CALC-21: três blocos de teclas, empilhados na ordem do DOM", () => {
     const teclado = CSS_FILES[2];
     assert.doesNotMatch(teclado, /border-radius:\s*999px;/);
     // A legenda (.shortcuts kbd) não é tecla do teclado e mantém o próprio raio de 0.25rem.
-    const raiosDasTeclas = teclado.match(/border-radius:\s*var\(--raio-tecla\);/g) ?? [];
-    assert.ok(raiosDasTeclas.length >= 20, "as teclas do teclado devem usar --raio-tecla");
+    // Cada regra que desenha tecla usa --raio-tecla: o bloco científico tem uma regra só (.scientific > button), o numérico tem .btn.
+    const escapar = (texto) => texto.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    for (const seletor of [".scientific > button", ".memory-clear", ".memory-recall", ".memory-add", ".memory-subtract", ".btn"]) {
+      assert.match(
+        teclado,
+        new RegExp(`${escapar(seletor)}\\s*\\{[^}]*border-radius:\\s*var\\(--raio-tecla\\);`),
+        `${seletor} deve usar --raio-tecla`,
+      );
+    }
   });
 
   test("CALC-22: as teclas ocupam a largura da coluna (1fr) em todos os blocos, inclusive na paisagem do celular", () => {
@@ -4724,11 +4731,6 @@ describe("CALC-30: estrutura e foco dos botões ( e )", () => {
     );
   });
 
-  test("os botões ( e ) têm o mesmo estilo de pílula cinza e foco visível com contorno branco", () => {
-    assert.match(CSS_SOURCE, /\.paren-add\s*\{[^}]*border-radius:\s*var\(--raio-tecla\);[^}]*color:\s*#a5a5a5;[^}]*\}/);
-    assert.match(CSS_SOURCE, /\.paren-add:focus-visible\s*\{\s*outline:\s*3px solid #ffffff;/);
-  });
-
   test("o indicador de parênteses tem os símbolos escondidos do leitor de tela e o texto só para ele", () => {
     assert.match(
       HTML_SOURCE,
@@ -5090,12 +5092,6 @@ describe("CALC-68: EXP no teclado físico, na tela e no CSS", () => {
       /<div class="scientific">[\s\S]*?<button type="button" id="e-button"[^>]*>e<\/button>\s*<button type="button" id="exp-button" class="exp-add" data-action="exp" aria-label="Expoente de base 10 \(EXP, ×10ˣ\)">EXP<\/button>[\s\S]*?<\/div>\s*<div class="memory">/,
     );
   });
-
-  test("o EXP tem contorno cinza como o e, cor branca ao passar o mouse e foco visível com contorno branco", () => {
-    assert.match(CSS_SOURCE, /\.exp-add\s*\{[^}]*border-radius:\s*var\(--raio-tecla\);[^}]*color:\s*#a5a5a5;[^}]*\}/);
-    assert.match(CSS_SOURCE, /\.exp-add:hover\s*\{[^}]*color:\s*#ffffff;[^}]*\}/);
-    assert.match(CSS_SOURCE, /\.exp-add:focus-visible\s*\{\s*outline:\s*3px solid #ffffff;/);
-  });
 });
 
 // CALC-35: ln (logaritmo natural). ln(e) é conferido tanto com o número digitado 2,71828182 (arredonda para 1 nas 8 casas)
@@ -5373,10 +5369,6 @@ describe("CALC-35: histórico, teclado, foco e estrutura do ln", () => {
       HTML_SOURCE,
       /<div class="scientific">[\s\S]*?<button type="button" id="log-button"[^>]*>log<\/button>\s*<button type="button" id="ln-button" class="ln-add" data-action="ln" aria-label="Logaritmo natural \(ln\)">ln<\/button>[\s\S]*?<\/div>\s*<div class="memory">/,
     );
-  });
-
-  test("o ln tem foco visível com contorno branco, sem remover o outline", () => {
-    assert.match(CSS_SOURCE, /\.ln-add:focus-visible\s*\{\s*outline:\s*3px solid #ffffff;/);
   });
 });
 

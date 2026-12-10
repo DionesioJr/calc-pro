@@ -122,7 +122,7 @@ describe("CALC-26: contorno de foco e estados (3:1 no mínimo)", () => {
       ".secondary-toggle:focus-visible",
       ".angle-unit:focus-visible",
       ".memory-add:focus-visible",
-      ".power-add:focus-visible",
+      ".scientific > button:focus-visible",
     ];
     for (const seletor of seletores) {
       afirmaRazao(cor(seletor, "outline"), PAINEL, NAO_TEXTO_MIN, seletor);
