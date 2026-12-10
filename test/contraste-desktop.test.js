@@ -111,16 +111,16 @@ describe("CALC-26: contraste do texto (4,5:1 no mínimo)", () => {
     assert.doesNotMatch(TECLADO_CSS, /\.memory-(clear|recall|add|subtract)\s*\{[^}]*(background|color|border:|border-color|border-width)/);
   });
 
-  test("histórico: título, texto vazio, confirmação e atalhos sobre o preto do painel; expressão e resultado sobre o cinza do item", () => {
+  test("histórico: título, texto vazio, confirmação, atalhos, expressão e resultado sobre o preto do painel (o item não tem fundo em repouso, CALC-37)", () => {
     const PRETO_HISTORICO = cor(".history", "background");
     afirmaRazao(cor(".history-title", "color"), PRETO_HISTORICO, TEXTO_MIN, "título do histórico");
     afirmaRazao(cor(".history-empty", "color"), PRETO_HISTORICO, TEXTO_MIN, "histórico vazio");
     afirmaRazao(cor(".history-confirm-text", "color"), PRETO_HISTORICO, TEXTO_MIN, "confirmação de limpar");
     afirmaRazao(cor(".shortcuts", "color"), PRETO_HISTORICO, TEXTO_MIN, "atalhos");
     afirmaRazao(cor(".shortcuts kbd", "color"), PRETO_HISTORICO, TEXTO_MIN, "tecla dos atalhos");
-    const CINZA_ITEM = cor(".history-item", "background");
-    afirmaRazao(cor(".history-expression", "color"), CINZA_ITEM, TEXTO_MIN, "expressão do item do histórico");
-    afirmaRazao(cor(".history-result", "color"), CINZA_ITEM, TEXTO_MIN, "resultado do item do histórico");
+    assert.equal(declared(".history-item", "background"), "transparent", "em repouso o item é transparente; o #333333 só vem no hover");
+    afirmaRazao(cor(".history-expression", "color"), PRETO_HISTORICO, TEXTO_MIN, "expressão do item do histórico");
+    afirmaRazao(cor(".history-result", "color"), PRETO_HISTORICO, TEXTO_MIN, "resultado do item do histórico");
   });
 
   test("estados selecionados (2nd ativa, operador pendente, xʸ destacado): laranja sobre branco", () => {

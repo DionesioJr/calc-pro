@@ -1821,8 +1821,8 @@ describe("CALC-19: estrutura e estilo do histórico", () => {
     assert.ok(CSS_SOURCE.indexOf(".history-list[hidden]") > CSS_SOURCE.indexOf(".history-list {"));
   });
 
-  test("histórico usa o fundo escuro e o cinza do texto de apoio", () => {
-    assert.match(CSS_SOURCE, /\.history-item\s*\{[^}]*background:\s*#333333;[^}]*color:\s*#ffffff;[^}]*\}/);
+  test("histórico usa o fundo escuro e o cinza do texto de apoio (item sem fundo em repouso, CALC-37)", () => {
+    assert.match(CSS_SOURCE, /\.history-item\s*\{[^}]*background:\s*transparent;[^}]*color:\s*#ffffff;[^}]*\}/);
     assert.match(CSS_SOURCE, /\.history-empty\s*\{[^}]*color:\s*#a5a5a5;[^}]*\}/);
   });
 });

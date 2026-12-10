@@ -90,21 +90,43 @@ describe("CALC-33: clareamento no hover (fundo #333333, +8 unidades por canal no
     return Number(fator);
   }
 
-  test("teclas numéricas, de operador, científicas, da memória e itens do histórico clareiam #333333 em 8 unidades por canal ou mais", () => {
+  test("teclas numéricas, de operador, científicas e da memória clareiam #333333 em 8 unidades por canal ou mais", () => {
     const canal = 0x33;
-    for (const seletor of [...HOVER_TECLAS, HOVER_HISTORICO]) {
+    for (const seletor of HOVER_TECLAS) {
       const clareado = Math.round(canal * fatorDoHover(seletor));
       assert.ok(clareado - canal >= 8, `${seletor}: #333333 vira ${clareado} por canal (${clareado - canal} a mais)`);
     }
   });
 });
 
+describe("CALC-37: item do histórico no hover tem fundo #333333 (no lugar do brilho de CALC-33)", () => {
+  test("o hover do item declara background #333333 no bloco desktop com mouse, e não filter de brilho", () => {
+    const regra = noDesktopComHover(HOVER_HISTORICO)[0];
+    assert.ok(regra, `${HOVER_HISTORICO} precisa de hover no bloco desktop com mouse`);
+    assert.match(regra.corpo, /background:\s*#333333;/);
+    assert.doesNotMatch(regra.corpo, /filter:/);
+  });
+
+  test("em repouso o item não tem fundo: a regra base declara background transparent", () => {
+    const base = TODAS.find((r) => r.seletor === ".history-item" && r.contexto.length === 0);
+    assert.ok(base, ".history-item precisa de regra base fora de @media");
+    assert.match(base.corpo, /background:\s*transparent;/);
+  });
+});
+
 describe("CALC-33: transição de 120 ms em curva ease-out, sem movimento para quem reduz animações", () => {
-  test("a troca de cor dura 120 ms em ease-out nas teclas e nos itens do histórico, no bloco desktop com mouse", () => {
-    for (const seletor of [...SELETORES_DE_TECLA, ".history-item"]) {
+  test("a troca de cor dura 120 ms em ease-out nas teclas, no bloco desktop com mouse", () => {
+    for (const seletor of SELETORES_DE_TECLA) {
       const regra = noDesktopComHover(seletor).find((r) => /transition:\s*filter 120ms ease-out;/.test(r.corpo));
       assert.ok(regra, `${seletor} precisa de transition: filter 120ms ease-out no bloco desktop com mouse`);
     }
+  });
+
+  test("o fundo do item do histórico muda em 120 ms em ease-out (CALC-37), no bloco desktop com mouse", () => {
+    const regra = noDesktopComHover(".history-item").find((r) =>
+      /transition:\s*background-color 120ms ease-out, filter 120ms ease-out;/.test(r.corpo),
+    );
+    assert.ok(regra, ".history-item precisa de transition de background-color 120ms ease-out no bloco desktop com mouse");
   });
 
   test("com prefers-reduced-motion: reduce a transição das teclas e dos itens do histórico é none", () => {
