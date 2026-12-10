@@ -52,6 +52,10 @@
     width: auto;
     align-self: stretch;
     contain: size;
+    /* Coluna da direita do painel único (tema.css): sem cantos nem sombra próprios, e a linha que a separa da calculadora. */
+    border-radius: 0;
+    box-shadow: none;
+    border-left: 1px solid #333333;
   }
 
   /* Seletor mais específico que a base de .history-list: sem teto, a lista usa a altura do painel. */

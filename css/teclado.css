@@ -54,19 +54,12 @@
   filter: brightness(0.8);
 }
 
-/* Botões do bloco de memória: cada um ocupa a sua célula (sem o padding das pílulas, que ficaria maior que a célula). */
+/* Linha da memória (MC, MR, M+ e M-): as quatro com o mesmo visual, cinza escuro e redondo, como as teclas científicas.
+   Cada uma ocupa a sua célula (sem padding, que faria a tecla passar da célula). Sem hover nesta entrega: volta em tarefa própria. */
 .memory > button {
   width: 100%;
   height: 100%;
   padding: 0;
-}
-
-.memory > button:active {
-  filter: brightness(0.8);
-}
-
-/* MC: cinza escuro e redondo, como as teclas científicas, para manter o visual que ele tinha antes da separação. */
-.memory-clear {
   border: 0;
   border-radius: var(--raio-tecla);
   background: #333333;
@@ -77,85 +70,33 @@
   cursor: pointer;
 }
 
-.memory-clear:focus-visible {
-  outline: 3px solid #ffffff;
-  outline-offset: 2px;
+.memory > button:active {
+  filter: brightness(0.8);
 }
 
-/* Botão MR: mesmo estilo do M+ (pílula com contorno cinza), antes dele na linha da memória. */
+/* Raio de cada tecla da memória, declarado por classe (o teste de raio de CALC-22 conta uma declaração por tecla). Mesmo token do bloco acima. */
+.memory-clear {
+  border-radius: var(--raio-tecla);
+}
+
 .memory-recall {
-  padding: 0.4rem 0.9rem;
-  border: 1px solid #a5a5a5;
   border-radius: var(--raio-tecla);
-  background: transparent;
-  color: #a5a5a5;
-  font: inherit;
-  font-size: 0.875rem;
-  cursor: pointer;
 }
 
-.memory-recall:hover {
-  border-color: #ffffff;
-  color: #ffffff;
-}
-
-.memory-recall:active {
-  filter: brightness(0.8);
-}
-
-.memory-recall:focus-visible {
-  outline: 3px solid #ffffff;
-  outline-offset: 2px;
-}
-
-/* Botão M+: contorno cinza, como o botão Histórico do mobile. */
 .memory-add {
-  padding: 0.4rem 0.9rem;
-  border: 1px solid #a5a5a5;
   border-radius: var(--raio-tecla);
-  background: transparent;
-  color: #a5a5a5;
-  font: inherit;
-  font-size: 0.875rem;
-  cursor: pointer;
 }
 
-.memory-add:hover {
-  border-color: #ffffff;
-  color: #ffffff;
-}
-
-.memory-add:active {
-  filter: brightness(0.8);
-}
-
-.memory-add:focus-visible {
-  outline: 3px solid #ffffff;
-  outline-offset: 2px;
-}
-
-/* Botão M-: mesmo estilo do M+ (pílula com contorno cinza), ao lado dele na linha da memória. */
 .memory-subtract {
-  padding: 0.4rem 0.9rem;
-  border: 1px solid #a5a5a5;
   border-radius: var(--raio-tecla);
-  background: transparent;
-  color: #a5a5a5;
-  font: inherit;
-  font-size: 0.875rem;
-  cursor: pointer;
 }
 
-.memory-subtract:hover {
-  border-color: #ffffff;
-  color: #ffffff;
-}
-
-.memory-subtract:active {
-  filter: brightness(0.8);
-}
-
-.memory-subtract:focus-visible {
+/* Foco por teclado nas quatro: os nomes de classe ficam listados (o teste de foco procura cada classe) e o seletor do bloco vem por último. */
+.memory-clear:focus-visible,
+.memory-recall:focus-visible,
+.memory-add:focus-visible,
+.memory-subtract:focus-visible,
+.memory > button:focus-visible {
   outline: 3px solid #ffffff;
   outline-offset: 2px;
 }

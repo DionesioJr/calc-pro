@@ -4428,9 +4428,23 @@ describe("CALC-42: critérios de aceite dos atalhos das funções avançadas", (
     assert.match(HTML_SOURCE, /<section class="shortcuts" aria-labelledby="shortcuts-title">/);
     assert.match(HTML_SOURCE, /<h2 id="shortcuts-title" class="shortcuts-title">Atalhos de teclado<\/h2>/);
     assert.ok(HTML_SOURCE.includes("<kbd>(</kbd> <kbd>)</kbd>"));
-    for (const key of ["^", "p", "!", "m", "_", "r", "c"]) {
+    for (const key of ["Enter", "Esc", "Backspace", "^", "p", "!", "m", "_", "r", "c"]) {
       assert.ok(HTML_SOURCE.includes(`<kbd>${key}</kbd>`), `atalho ${key} na lista`);
     }
+    assert.ok(HTML_SOURCE.includes("<dt><kbd>Enter</kbd></dt><dd>=</dd>"));
+    assert.ok(HTML_SOURCE.includes("<dt><kbd>Esc</kbd></dt><dd>AC</dd>"));
+    assert.ok(HTML_SOURCE.includes("<dt><kbd>Backspace</kbd></dt><dd>apagar último dígito</dd>"));
+    // A etiqueta do M- explica a tecla por texto, não só pelo símbolo _.
+    assert.ok(HTML_SOURCE.includes("<dt><kbd>_</kbd> (sublinhado)</dt><dd>M−</dd>"));
+  });
+
+  test("legenda: as linhas seguem a ordem básicos, funções e memória", () => {
+    const linhas = [...HTML_SOURCE.matchAll(/<dd>(.*?)<\/dd>/g)].map((m) => m[1]);
+    assert.deepEqual(linhas, [
+      "=", "AC", "apagar último dígito", "parênteses",
+      "potência (xʸ)", "π", "fatorial (x!)", "EXP (×10ˣ)",
+      "M+", "M−", "MR", "MC",
+    ]);
   });
 
   test("a lista fica no fim da coluna do histórico (não dentro da calculadora), e some no mobile", () => {
@@ -4496,11 +4510,11 @@ describe("CALC-24: legenda de atalhos fixa e sempre aberta", () => {
   });
 
   test("as nove teclas da legenda seguem na lista (um kbd para cada atalho)", () => {
-    for (const key of ["^", "p", "!", "m", "_", "r", "c", "E"]) {
+    for (const key of ["Enter", "Esc", "Backspace", "^", "p", "!", "m", "_", "r", "c", "E"]) {
       assert.ok(HTML_SOURCE.includes(`<kbd>${key}</kbd>`), `atalho ${key} na lista`);
     }
-    // Nove linhas na legenda (parênteses contam como uma), a mesma quantidade de antes da mudança.
-    assert.equal((HTML_SOURCE.match(/<dt>/g) || []).length, 9);
+    // Doze linhas na legenda (parênteses conta como uma): as três teclas básicas (Enter, Esc, Backspace) foram incluídas.
+    assert.equal((HTML_SOURCE.match(/<dt>/g) || []).length, 12);
   });
 });
 
