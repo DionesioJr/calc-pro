@@ -84,9 +84,17 @@ describe("CALC-26: contraste do texto (4,5:1 no mínimo)", () => {
   });
 
   test("teclas: cada tipo de tecla tem texto de pelo menos 4,5:1 com o próprio fundo", () => {
-    for (const tipo of [".btn-digit", ".btn-function", ".btn-operator", ".btn-all-clear"]) {
+    for (const tipo of [".btn-digit", ".btn-function", ".btn-operator"]) {
       afirmaRazao(cor(tipo, "color"), cor(tipo, "background"), TEXTO_MIN, tipo);
     }
+  });
+
+  test("o AC (btn-all-clear) não declara cor própria: herda o estilo de .btn-function, então o contraste dele é o da função", () => {
+    assert.equal(declared(".btn-all-clear", "background"), undefined);
+    assert.equal(declared(".btn-all-clear", "color"), undefined);
+    assert.equal(cor(".btn-function", "color"), "#000000");
+    assert.equal(cor(".btn-function", "background"), "#a5a5a5");
+    afirmaRazao(cor(".btn-function", "color"), cor(".btn-function", "background"), TEXTO_MIN, "AC (btn-function)");
   });
 
   test("histórico: título, texto vazio, confirmação e atalhos sobre o preto do painel; expressão e resultado sobre o cinza do item", () => {
