@@ -59,8 +59,12 @@ describe("CALC-37: itens sem moldura cinza", () => {
     assert.match(base().corpo, /width:\s*100%;/);
   });
 
-  test("o texto mantém a posição de antes: lateral de 1.75rem (1rem do painel + 0.75rem)", () => {
-    assert.match(base().corpo, /padding:\s*0\.625rem 1\.75rem;/);
+  test("o padding interno do item é o de antes (0.75rem na lateral), sem mexer no valor declarado", () => {
+    assert.match(base().corpo, /padding:\s*0\.625rem 0\.75rem;/);
+  });
+
+  test("o texto mantém a posição de antes: a borda lateral transparente de 1rem soma ao padding (1rem + 0.75rem = 1.75rem)", () => {
+    assert.match(base().corpo, /border-inline:\s*1rem solid transparent;/);
   });
 });
 

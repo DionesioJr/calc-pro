@@ -151,15 +151,18 @@
 }
 
 /* Cada cálculo é um botão: tocar nele devolve o resultado ao visor. Expressão pequena e cinza; resultado grande e branco.
- * Sem fundo em repouso e sem cantos (CALC-37). A lateral de 1.75rem = 1rem do painel + 0.75rem de antes: o texto não muda de lugar. */
+ * Sem fundo em repouso e sem cantos (CALC-37). O padding é o de antes (0.75rem na lateral). A lista sangra 1rem para
+ * as bordas do painel, e a borda lateral transparente de 1rem devolve ao texto o recuo de antes (1rem + 0.75rem = 1.75rem).
+ * A borda transparente fica dentro da área do fundo do hover, então o hover cobre a linha inteira. */
 .history-item {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 0.125rem;
   width: 100%;
-  padding: 0.625rem 1.75rem;
+  padding: 0.625rem 0.75rem;
   border: 0;
+  border-inline: 1rem solid transparent;
   border-radius: 0;
   background: transparent;
   color: #ffffff;
