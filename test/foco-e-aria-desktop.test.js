@@ -36,6 +36,10 @@ const CSS_SEM_COMENTARIOS = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
 // Classes de elementos criados por src/history.js em tempo de execução (não existem no HTML estático).
 const CLASSES_DINAMICAS = ["history-item"];
 
+// Botões do bloco científico não têm classe de foco própria: o contorno deles vem de `.scientific > button:focus-visible`.
+const BLOCO_CIENTIFICO = HTML.match(/<div class="scientific">([\s\S]*?)<\/div>\s*<div class="memory">/)?.[1] ?? "";
+const IDS_CIENTIFICOS = new Set(botoes(BLOCO_CIENTIFICO).map((botao) => atributo(botao.attrs, "id")));
+
 // Aberturas de tag do HTML, na ordem do documento: nome da tag e a string de atributos.
 function elementos(html) {
   return [...html.matchAll(/<([a-zA-Z][\w-]*)\b([^>]*)>/g)].map((m) => ({ tag: m[1].toLowerCase(), attrs: m[2] }));
@@ -112,7 +116,10 @@ describe("CALC-26: foco por teclado (markup e código-fonte)", () => {
     for (const el of focaveis(HTML)) {
       const classes = (atributo(el.attrs, "class") ?? "").split(/\s+/).filter(Boolean);
       const id = atributo(el.attrs, "id") ?? "(sem id)";
-      if (!classes.some((classe) => temContornoDeFoco(`.${classe}:focus-visible`))) {
+      const coberto =
+        classes.some((classe) => temContornoDeFoco(`.${classe}:focus-visible`)) ||
+        (el.tag === "button" && IDS_CIENTIFICOS.has(id) && temContornoDeFoco(".scientific > button:focus-visible"));
+      if (!coberto) {
         semRegra.push(`<${el.tag} id="${id}" class="${classes.join(" ")}">`);
       }
     }

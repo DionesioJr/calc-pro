@@ -23,12 +23,16 @@ function escapeRegex(text) {
 }
 
 // Último valor declarado da propriedade no seletor exato, como a cascata faz (mesma regra de identidade-visual.test.js).
+// Lê listas de seletores separadas por vírgula (ex.: `.a:focus-visible, .b:focus-visible { ... }`), sem comentários.
 function declared(selector, prop) {
-  const rule = new RegExp(`(?:^|[\\s}])${escapeRegex(selector)}\\s*\\{([^}]*)\\}`, "g");
+  const semComentarios = CSS_SOURCE.replace(/\/\*[\s\S]*?\*\//g, "");
+  const regra = /([^{}]*)\{([^{}]*)\}/g;
   let value;
-  for (const match of CSS_SOURCE.matchAll(rule)) {
+  for (const match of semComentarios.matchAll(regra)) {
+    const seletores = match[1].split(",").map((s) => s.trim());
+    if (!seletores.includes(selector)) continue;
     const decl = new RegExp(`(?:^|[\\s;])${escapeRegex(prop)}:\\s*([^;]+);`, "g");
-    for (const found of match[1].matchAll(decl)) value = found[1].trim();
+    for (const found of match[2].matchAll(decl)) value = found[1].trim();
   }
   return value;
 }
@@ -139,8 +143,9 @@ describe("CALC-26: contorno de foco e estados (3:1 no mínimo)", () => {
       ".btn:focus-visible",
       ".secondary-toggle:focus-visible",
       ".angle-unit:focus-visible",
+      ".memory-add:focus-visible",
       ".memory > button:focus-visible",
-      ".power-add:focus-visible",
+      ".scientific > button:focus-visible",
     ];
     for (const seletor of seletores) {
       afirmaRazao(cor(seletor, "outline"), PAINEL, NAO_TEXTO_MIN, seletor);
