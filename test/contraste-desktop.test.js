@@ -89,6 +89,16 @@ describe("CALC-26: contraste do texto (4,5:1 no mínimo)", () => {
     }
   });
 
+  test("linha da memória: MC, MR, M+ e M- com o mesmo fundo 333333 e texto ffffff (branco sobre 333333 dá cerca de 12,6:1)", () => {
+    const seletor = ".memory > button";
+    afirmaRazao(cor(seletor, "color"), cor(seletor, "background"), TEXTO_MIN, "teclas da memória");
+    assert.equal(cor(seletor, "background"), "#333333");
+    assert.equal(cor(seletor, "color"), "#ffffff");
+    assert.ok(Math.abs(razao("#ffffff", "#333333") - 12.6) < 0.1);
+    // Nenhuma tecla da memória redefine fundo, texto ou contorno no próprio seletor de classe.
+    assert.doesNotMatch(TECLADO_CSS, /\.memory-(clear|recall|add|subtract)\s*\{[^}]*(background|color|border:|border-color|border-width)/);
+  });
+
   test("histórico: título, texto vazio, confirmação e atalhos sobre o preto do painel; expressão e resultado sobre o cinza do item", () => {
     const PRETO_HISTORICO = cor(".history", "background");
     afirmaRazao(cor(".history-title", "color"), PRETO_HISTORICO, TEXTO_MIN, "título do histórico");
@@ -121,7 +131,7 @@ describe("CALC-26: contorno de foco e estados (3:1 no mínimo)", () => {
       ".btn:focus-visible",
       ".secondary-toggle:focus-visible",
       ".angle-unit:focus-visible",
-      ".memory-add:focus-visible",
+      ".memory > button:focus-visible",
       ".power-add:focus-visible",
     ];
     for (const seletor of seletores) {
