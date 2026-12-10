@@ -6081,7 +6081,7 @@ describe("CALC-19: ordem de tabulação do teclado no desktop", () => {
 });
 
 describe("CALC-9: critérios de aceite do aproveitamento da tela desktop", () => {
-  // Blocos de tema.css: 768px a 899px (uma coluna, com teto de 1200px) e a partir de 900px (painel com duas colunas).
+  // Blocos de tema.css: 768px a 899px (uma coluna, com teto de 800px, CALC-30) e a partir de 900px (painel com duas colunas).
   const TEMA = CSS_FILES[0];
   const HISTORICO = CSS_FILES[3];
   const BLOCO_768 = TEMA.split("@media (min-width: 768px)")[1].split("@media (min-width: 900px)")[0];
@@ -6089,8 +6089,8 @@ describe("CALC-9: critérios de aceite do aproveitamento da tela desktop", () =>
   const HISTORICO_768 = HISTORICO.split("@media (min-width: 768px)")[1].split("@media (min-width: 900px)")[0];
   const HISTORICO_900 = HISTORICO.slice(HISTORICO.indexOf("@media (min-width: 900px)")).split("@media (max-width: 767px)")[0];
 
-  test("o teto do painel é fixo em 1200px, sem max(1200px, 60vw) da CALC-9 (ficha CALC-20)", () => {
-    assert.match(BLOCO_768, /\.layout\s*\{[^}]*max-width:\s*1200px;[^}]*\}/);
+  test("o teto do painel é fixo em 800px, sem max(1200px, 60vw) da CALC-9 (ficha CALC-30)", () => {
+    assert.match(BLOCO_768, /\.layout\s*\{[^}]*max-width:\s*800px;[^}]*\}/);
     assert.doesNotMatch(TEMA, /60vw/);
   });
 
@@ -6106,13 +6106,13 @@ describe("CALC-9: critérios de aceite do aproveitamento da tela desktop", () =>
     assert.match(HISTORICO_900, /\.history\s*\{[^}]*grid-column:\s*2;[^}]*\}/);
   });
 
-  test("a partir de 900px o .layout é um painel único: largura de 1200px (teto), fundo preto e cantos arredondados", () => {
-    assert.match(BLOCO_900, /\.layout\s*\{[^}]*width:\s*min\(1200px,\s*100%\);[^}]*\}/);
+  test("a partir de 900px o .layout é um painel único: largura de 800px (teto), fundo preto e cantos arredondados", () => {
+    assert.match(BLOCO_900, /\.layout\s*\{[^}]*width:\s*min\(800px,\s*100%\);[^}]*\}/);
     assert.match(BLOCO_900, /\.layout\s*\{[^}]*background:\s*#000000;[^}]*border-radius:\s*1\.5rem;[^}]*\}/);
   });
 
-  test("abaixo de 768px (mobile) o teto de 1200px não se aplica: o .layout do mobile não tem max-width", () => {
-    assert.doesNotMatch(MOBILE_CSS, /max-width:\s*1200px/);
+  test("abaixo de 768px (mobile) não há teto do painel: o .layout do mobile não tem max-width", () => {
+    assert.doesNotMatch(MOBILE_CSS, /\.layout\s*\{[^}]*max-width:/);
   });
 });
 
