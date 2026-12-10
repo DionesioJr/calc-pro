@@ -19,7 +19,8 @@ const CSS_SOURCE = CSS_FILES.join("\n");
 
 // Cores já usadas na versão atual da paleta (inclui o laranja escuro dos estados pressionado/hover).
 // O vermelho #b3261e do AC foi removido na CALC-35: a paleta é preto, cinzas e laranja.
-const PALETTE = ["#000000", "#333333", "#686868", "#a5a5a5", "#ffffff", "#ff9f0a", "#b35c00"];
+// #1c1c1e é o fundo do desktop (CALC-42).
+const PALETTE = ["#000000", "#1c1c1e", "#333333", "#686868", "#a5a5a5", "#ffffff", "#ff9f0a", "#b35c00"];
 
 function escapeRegex(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -140,6 +141,33 @@ describe("CALC-10: paleta inalterada", () => {
 
   test("as sombras não criam cor nova com transparência (rgba)", () => {
     assert.doesNotMatch(CSS_SOURCE, /rgba?\(/);
+  });
+});
+
+// Luminosidade HSL de uma cor hex (0 a 1): (máximo + mínimo) / 2.
+function hslLightness(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  return (Math.max(r, g, b) + Math.min(r, g, b)) / 2;
+}
+
+describe("CALC-42: fundo da página escurecido no desktop", () => {
+  // A regra base de body vale de 768px para cima (as faixas de desktop não sobrescrevem o fundo).
+  const BODY_DESKTOP = TEMA_BASE.match(/body\s*\{[^}]*\}/)[0];
+  const BODY_MOBILE = CSS_FILES[0].match(/@media \(max-width: 767px\) \{[\s\S]*?\n\}/)[0].match(/body\s*\{[^}]*\}/)[0];
+
+  test("o fundo do desktop é cinza escuro, com luminosidade HSL de no máximo 15% e diferente de #686868", () => {
+    const color = BODY_DESKTOP.match(/background:\s*(#[0-9a-fA-F]{6});/)[1].toLowerCase();
+    assert.notEqual(color, "#686868");
+    assert.ok(hslLightness(color) <= 0.15, `luminosidade ${hslLightness(color)} acima de 15%`);
+  });
+
+  test("a cor do fundo do desktop está na paleta de identidade visual", () => {
+    const color = BODY_DESKTOP.match(/background:\s*(#[0-9a-fA-F]{6});/)[1].toLowerCase();
+    assert.ok(PALETTE.includes(color));
+  });
+
+  test("no mobile (até 767px) o fundo continua preto (#000000)", () => {
+    assert.match(BODY_MOBILE, /background:\s*#000000;/);
   });
 });
 
