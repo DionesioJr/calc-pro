@@ -93,15 +93,41 @@ describe("CALC-10: título da calculadora", () => {
   });
 });
 
-describe("CALC-10: contorno ou sombra nos dois painéis", () => {
-  test("o contêiner da calculadora tem box-shadow diferente de none", () => {
-    const value = propValue(".calculator", "box-shadow");
-    assert.ok(value && value !== "none", `box-shadow de .calculator: ${value}`);
+// Blocos por faixa de largura: 768px a 899px (cartões separados) e a partir de 900px (painel único).
+const TEMA_BASE = CSS_FILES[0].split("@media (min-width: 768px)")[0];
+const TEMA_768 = CSS_FILES[0].split("@media (min-width: 768px)")[1].split("@media (min-width: 900px)")[0];
+const TEMA_900 = CSS_FILES[0].split("@media (min-width: 900px)")[1].split("@media (max-width: 767px)")[0];
+const HISTORICO_768 = CSS_FILES[3].split("@media (min-width: 768px)")[1].split("@media (min-width: 900px)")[0];
+const HISTORICO_900 = CSS_FILES[3].split("@media (min-width: 900px)")[1].split("@media (max-width: 767px)")[0];
+const SOMBRA_CARTAO = /box-shadow:\s*0 0 0 1px #333333, 0 8px 24px #000000;/;
+
+describe("CALC-29: contorno, sombra e cantos do desktop", () => {
+  test("entre 768px e 899px a calculadora e o histórico são cartões: cada um com a sua sombra e cantos arredondados", () => {
+    assert.match(TEMA_BASE, /\.calculator\s*\{[^}]*box-shadow:\s*0 0 0 1px #333333, 0 8px 24px #000000;[^}]*\}/);
+    assert.match(HISTORICO_768, /\.history\s*\{[^}]*box-shadow:\s*0 0 0 1px #333333, 0 8px 24px #000000;[^}]*\}/);
+    assert.match(TEMA_768, /\.calculator\s*\{[^}]*border-radius:\s*1\.5rem;[^}]*\}/);
+    assert.match(HISTORICO_768, /\.history\s*\{[^}]*border-radius:\s*1\.5rem;[^}]*\}/);
   });
 
-  test("o contêiner do histórico tem box-shadow diferente de none", () => {
-    const value = propValue(".history", "box-shadow");
-    assert.ok(value && value !== "none", `box-shadow de .history: ${value}`);
+  test("a partir de 900px o contorno e a sombra ficam só no painel externo (.layout), com a mesma aparência da calculadora de antes", () => {
+    assert.match(TEMA_900, /\.layout\s*\{[^}]*box-shadow:\s*0 0 0 1px #333333, 0 8px 24px #000000;[^}]*\}/);
+    assert.match(TEMA_900, /\.layout\s*\{[^}]*overflow:\s*clip;[^}]*\}/);
+  });
+
+  test("a partir de 900px a calculadora e o histórico não têm cantos nem sombra próprios", () => {
+    assert.match(TEMA_900, /\.calculator\s*\{[^}]*border-radius:\s*0;[^}]*box-shadow:\s*none;[^}]*\}/);
+    assert.match(HISTORICO_900, /\.history\s*\{[^}]*border-radius:\s*0;[^}]*box-shadow:\s*none;[^}]*\}/);
+  });
+
+  test("a partir de 900px uma linha de 1px #333333 separa as colunas, do topo à base do painel", () => {
+    assert.match(HISTORICO_900, /\.history\s*\{[^}]*border-left:\s*1px solid #333333;[^}]*\}/);
+    assert.match(HISTORICO_900, /\.history\s*\{[^}]*align-self:\s*stretch;[^}]*\}/);
+  });
+
+  test("a sombra do painel não aparece em nenhuma faixa mobile nem no bloco de 768px a 899px do .layout", () => {
+    const mobile = CSS_FILES[0].match(/@media \(max-width: 767px\) \{[\s\S]*?\n\}/)[0];
+    assert.doesNotMatch(mobile, SOMBRA_CARTAO);
+    assert.doesNotMatch(TEMA_768.match(/\.layout\s*\{[^}]*\}/)?.[0] ?? "", SOMBRA_CARTAO);
   });
 });
 

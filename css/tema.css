@@ -116,10 +116,17 @@ body {
     column-gap: 1.5rem;
     background: #000000;
     border-radius: 1.5rem;
+    /* Contorno e sombra do painel único: as colunas não têm mais as suas (ver .calculator e historico.css). */
+    box-shadow: 0 0 0 1px #333333, 0 8px 24px #000000;
+    /* Recorta as colunas no arredondamento do painel, para o canto quadrado da calculadora não aparecer sobre o cinza. */
+    overflow: clip;
   }
 
+  /* Coluna da esquerda do painel: sem cantos nem sombra próprios (a moldura é a do .layout, acima). */
   .calculator {
     grid-column: 1;
+    border-radius: 0;
+    box-shadow: none;
   }
 }
 
