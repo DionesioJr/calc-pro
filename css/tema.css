@@ -94,8 +94,8 @@ body {
     justify-items: center;
     align-items: start;
     row-gap: 1.5rem;
-    /* Teto fixo do painel: 1200px em qualquer viewport (ficha CALC-20; substitui o teto proporcional da CALC-9). */
-    max-width: 1200px;
+    /* Teto fixo do painel: 800px em qualquer viewport (ficha CALC-30, que substituiu o teto de 1200px da CALC-20 só no desktop). */
+    max-width: 800px;
   }
 
   .calculator {
@@ -103,13 +103,13 @@ body {
   }
 }
 
-/* A partir de 900px: o .layout vira um painel único, de largura fixa de 1200px (teto do bloco de 768px),
+/* A partir de 900px: o .layout vira um painel único, de largura fixa de 800px (teto do bloco de 768px, ficha CALC-30),
  * centralizado na horizontal e na vertical pelo body. Coluna da esquerda: calculadora (360px). Coluna da direita:
  * histórico, com os atalhos no fim dela, ocupando o resto do painel (posição e altura em historico.css). A altura
  * da linha vem da calculadora. */
 @media (min-width: 900px) {
   .layout {
-    width: min(1200px, 100%);
+    width: min(800px, 100%);
     grid-template-columns: 360px minmax(0, 1fr);
     justify-items: stretch;
     align-items: stretch;

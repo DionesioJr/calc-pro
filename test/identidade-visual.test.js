@@ -17,9 +17,10 @@ const CSS_FILES = ["tema.css", "display.css", "teclado.css", "historico.css"].ma
 const TEMA_CSS = fs.readFileSync(path.join(ROOT, "css", "tema.css"), "utf8");
 const CSS_SOURCE = CSS_FILES.join("\n");
 
-// Cores já usadas na versão atual da paleta (inclui o laranja escuro dos estados pressionado/hover
-// e o vermelho #b3261e do botão de apagar, já documentado em teclado.css).
-const PALETTE = ["#000000", "#1c1c1e", "#333333", "#686868", "#a5a5a5", "#ffffff", "#ff9f0a", "#b35c00", "#b3261e"];
+// Cores já usadas na versão atual da paleta (inclui o laranja escuro dos estados pressionado/hover).
+// O vermelho #b3261e do AC foi removido na CALC-35: a paleta é preto, cinzas e laranja.
+// #1c1c1e é o fundo do desktop (CALC-42).
+const PALETTE = ["#000000", "#1c1c1e", "#333333", "#686868", "#a5a5a5", "#ffffff", "#ff9f0a", "#b35c00"];
 
 function escapeRegex(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -167,5 +168,11 @@ describe("CALC-42: fundo da página escurecido no desktop", () => {
 
   test("no mobile (até 767px) o fundo continua preto (#000000)", () => {
     assert.match(BODY_MOBILE, /background:\s*#000000;/);
+  });
+});
+
+describe("CALC-35: sem vermelho na calculadora", () => {
+  test("nenhum arquivo de css/ usa o vermelho antigo do AC (#b3261e)", () => {
+    assert.doesNotMatch(CSS_SOURCE, /#b3261e/i);
   });
 });
