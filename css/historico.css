@@ -43,6 +43,24 @@
   }
 }
 
+/* Hover no item do histórico (CALC-33): clareia para mostrar que o item é clicável (devolve o resultado ao visor).
+   Só com dispositivo de hover e a partir de 768px. O contorno de foco do teclado (.history-item:focus-visible) não muda. */
+@media (hover: hover) and (min-width: 768px) {
+  .history-item {
+    transition: filter 120ms ease-out;
+  }
+
+  .history-item:hover:not(:active) {
+    filter: brightness(1.2);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .history-item {
+      transition: none;
+    }
+  }
+}
+
 @media (min-width: 900px) {
   /* Coluna da direita do painel (tema.css). Estica até a altura da linha da grade (a da calculadora), e o
    * contain de tamanho impede que o conteúdo a aumente: a lista preenche o espaço e rola. Entre 768px e 899px
@@ -219,10 +237,12 @@
   flex-shrink: 0;
 }
 
-.history-clear:hover,
-.history-cancel:hover {
-  border-color: #ffffff;
-  color: #ffffff;
+@media (hover: hover) {
+  .history-clear:hover,
+  .history-cancel:hover {
+    border-color: #ffffff;
+    color: #ffffff;
+  }
 }
 
 .history-clear:focus-visible,
@@ -290,9 +310,11 @@
     cursor: pointer;
   }
 
-  .history-open:hover {
-    border-color: #ffffff;
-    color: #ffffff;
+  @media (hover: hover) {
+    .history-open:hover {
+      border-color: #ffffff;
+      color: #ffffff;
+    }
   }
 
   .history-open:active {

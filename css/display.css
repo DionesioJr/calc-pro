@@ -26,8 +26,11 @@
   cursor: pointer;
 }
 
-.angle-unit:hover {
-  color: #ffffff;
+/* Hover só com dispositivo de hover (CALC-33): no toque, não fica "grudado" depois do toque. */
+@media (hover: hover) {
+  .angle-unit:hover {
+    color: #ffffff;
+  }
 }
 
 .angle-unit:active {
@@ -54,9 +57,11 @@
   cursor: pointer;
 }
 
-.secondary-toggle:hover {
-  border-color: #ffffff;
-  color: #ffffff;
+@media (hover: hover) {
+  .secondary-toggle:hover {
+    border-color: #ffffff;
+    color: #ffffff;
+  }
 }
 
 .secondary-toggle:active {

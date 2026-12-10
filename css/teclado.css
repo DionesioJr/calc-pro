@@ -55,7 +55,7 @@
 }
 
 /* Linha da memória (MC, MR, M+ e M-): as quatro com o mesmo visual, cinza escuro e redondo, como as teclas científicas.
-   Cada uma ocupa a sua célula (sem padding, que faria a tecla passar da célula). Sem hover nesta entrega: volta em tarefa própria. */
+   Cada uma ocupa a sua célula (sem padding, que faria a tecla passar da célula). O hover fica no bloco de desktop com mouse, mais abaixo. */
 .memory > button {
   width: 100%;
   height: 100%;
@@ -211,6 +211,39 @@
 .btn:focus-visible {
   outline: 3px solid #ffffff;
   outline-offset: 2px;
+}
+
+/* Hover no desktop com mouse (CALC-33): só com dispositivo de hover e a partir de 768px. O filtro clareia o fundo
+   (#333333 fica com +10 em cada canal, acima das 8 unidades pedidas) e espelha o escurecimento de :active. A transição de
+   120 ms é desta faixa, e não da regra-base, para o toque não mudar. Os seletores usam :not(:active) e :not(.is-pressed):
+   a tecla pressionada escurece, mesmo com o mouse em cima. Sem outline aqui: o foco do teclado segue no contorno de 3px. */
+@media (hover: hover) and (min-width: 768px) {
+  .btn,
+  .scientific > button,
+  .memory > button {
+    transition: filter 120ms ease-out;
+  }
+
+  .btn:hover:not(:active):not(.is-pressed),
+  .scientific > button:hover:not(:active),
+  .memory > button:hover:not(:active) {
+    filter: brightness(1.2);
+  }
+
+  /* Tecla selecionada (aria-pressed="true") não clareia no hover: o texto laranja sobre branco não pode mudar de cor.
+     Tem um atributo a mais que a regra geral acima, então vence por especificidade, sem depender da ordem. */
+  .btn[aria-pressed="true"]:hover:not(:active):not(.is-pressed),
+  .power-add[aria-pressed="true"]:hover:not(:active) {
+    filter: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .btn,
+    .scientific > button,
+    .memory > button {
+      transition: none;
+    }
+  }
 }
 
 /* Mobile (até 767px): painel e atalhos. O painel não encolhe com o visor. */
