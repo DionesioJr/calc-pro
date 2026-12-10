@@ -1987,14 +1987,15 @@ describe("CALC-20: estilo e estrutura do histórico reformulado", () => {
     assert.match(CSS_SOURCE, /@media \(min-width: 900px\)\s*\{[\s\S]*?\.history \.history-list\s*\{\s*max-height:\s*none;\s*\}/);
   });
 
-  test("o resultado tem mais destaque que a expressão: fonte maior e mais grossa", () => {
+  test("o resultado tem mais destaque que a expressão: fonte maior, com peso normal", () => {
     const fontSizeRem = (selector) => {
       const match = CSS_SOURCE.match(new RegExp(`${selector}\\s*\\{[^}]*font-size:\\s*([\\d.]+)rem;`));
       assert.ok(match, `${selector} precisa de font-size em rem`);
       return Number(match[1]);
     };
     assert.ok(fontSizeRem("\\.history-result") > fontSizeRem("\\.history-expression"));
-    assert.match(CSS_SOURCE, /\.history-result\s*\{[^}]*font-weight:\s*600;[^}]*\}/);
+    assert.match(CSS_SOURCE, /\.history-result\s*\{[^}]*font-size:\s*1\.25rem;[^}]*\}/);
+    assert.match(CSS_SOURCE, /\.history-result\s*\{[^}]*font-weight:\s*400;[^}]*\}/);
   });
 
   test("o botão Limpar tem visual secundário: fundo transparente, contorno e texto cinza, sem o laranja dos operadores", () => {
