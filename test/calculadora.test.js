@@ -1574,8 +1574,8 @@ describe("CALC-9: estilo do feedback visual no CSS", () => {
 });
 
 describe("CALC-18: cores de fundo da página e da calculadora", () => {
-  test("página tem fundo #686868 (cinza que a calculadora tinha) e texto #ffffff", () => {
-    assert.match(CSS_SOURCE, /body\s*\{[^}]*background:\s*#686868;[^}]*color:\s*#ffffff;[^}]*\}/);
+  test("página tem fundo #1c1c1e (cinza escuro, CALC-42; antes era #686868) e texto #ffffff", () => {
+    assert.match(CSS_SOURCE, /body\s*\{[^}]*background:\s*#1c1c1e;[^}]*color:\s*#ffffff;[^}]*\}/);
   });
 
   test("calculadora tem fundo #000000 (preto que a página tinha)", () => {
